@@ -28,9 +28,9 @@ Workflow `.github/workflows/deploy.yml`, trigger: `push` to `main` + `workflow_d
 
 1. Re-run fast tests (`dotnet test`, `npm run test`) – guards against merge skew.
 2. `azure/login` with **OIDC** (federated credential for `repo:tasta-skolekorps/site:environment:production`), no client secrets.
-3. `aspire deploy` (Aspire CLI, pinned `ASPIRE_VERSION`) – provisions/updates ACA environment, Container App, Storage, role assignments, SWA resource; builds and pushes the API image to `leifssharedacr` under repository `tsk-site-api` with a unique tag. Secrets (`MEMBER_PASSWORD`, `ADMIN_PASSWORD`, `SPOND_*`) are passed as Aspire parameters and land as **ACA secrets**.
+3. `aspire deploy` (Aspire CLI, pinned `ASPIRE_VERSION`) – provisions/updates ACA environment, Container App, Storage, role assignments, SWA resource; builds and pushes the API image to the chosen container registry (e.g. the siblings' shared ACR – *example*) under repository `tsk-site-api` with a unique tag. Secrets (`MEMBER_PASSWORD`, `ADMIN_PASSWORD`, `SPOND_*`) are passed as Aspire parameters and land as **ACA secrets**.
 4. Build `web` with `VITE_API_BASE_URL=https://api.tastaskolekorps.no` and upload `web/dist` to SWA (`Azure/static-web-apps-deploy@v1` with deployment token fetched via `az staticwebapp secrets list`, or SWA CLI). ⚠️ Spike S2.
-5. Smoke test: `GET https://api.tastaskolekorps.no/health` and Playwright `@smoke` against production.
+5. Smoke test: `GET https://api.tastaskolekorps.no/health` and Playwright `@smoke` against production (the frontend origin in use: `ny.` before cutover, `www.` after).
 6. Job summary: API URL, SWA URL, image tag, commit.
 
 Why `aspire deploy` rather than `azd`: the sibling repos already deploy successfully with `aspire deploy` + OIDC + shared ACR, so we reuse that known-good recipe and identity setup ([ADR-0009](adr/0009-iac-aspire.md)). `azd` remains a fallback.
@@ -38,17 +38,19 @@ Why `aspire deploy` rather than `azd`: the sibling repos already deploy successf
 ### Deploy identity (same pattern as flaskeinnsamling `docs/deploy.md`)
 
 - User-assigned managed identity or app registration with federated credential for the `production` environment.
-- *Contributor* + constrained *Role Based Access Control Administrator* on `rg-site-prod`.
-- *AcrPush* + constrained RBAC admin (AcrPull only) on `leifssharedacr`; custom *Resource Group Deployment Operator* on `rg-common`.
+> **Before the first deployment, ask Leif** for the Azure subscription, region and resource group (and whether to reuse the siblings' shared container registry) – decision deferred to deploy time (plan open question 14). Names below are placeholders.
+
+- *Contributor* + constrained *Role Based Access Control Administrator* on `<site resource group>`.
+- If a shared registry is reused: *AcrPush* + constrained RBAC admin (AcrPull only) on `<registry>`; custom *Resource Group Deployment Operator* on `<registry resource group>` (as in the sibling repos, e.g. `leifssharedacr`/`rg-common` – *example*).
 
 ### Secrets and variables
 
 | Name | Type | Scope |
 |------|------|-------|
-| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` | variables | environment `production` |
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` | variables (values from Leif at first deployment) | environment `production` |
 | `MEMBER_PASSWORD`, `ADMIN_PASSWORD` | secrets | environment `production` |
-| `SPOND_USERNAME`, `SPOND_PASSWORD` | secrets | environment `production` (Phase 5) |
-| `FRONTEND_ORIGIN` (`https://www.tastaskolekorps.no`) | variable | environment `production` |
+| `SPOND_USERNAME`, `SPOND_PASSWORD` | secrets – personal Spond admin account ([ADR-0010](adr/0010-spond-integration.md)); rotate when the owner changes | environment `production` (Phase 5) |
+| `FRONTEND_ORIGINS` (comma-separated; pre-launch `https://ny.tastaskolekorps.no`, cutover `ny` + `www`, then `https://www.tastaskolekorps.no`) | variable | environment `production` |
 
 ## 3. Issue-driven development
 
@@ -93,7 +95,7 @@ Not created yet – to be created as GitHub issues once the plan is approved. ID
 | ID | Title | Type | Phase | Depends on |
 |----|-------|------|-------|-----------|
 | E0 | Foundations | epic | 0 | – |
-| S1 | Spike: confirm domain/DNS setup for `www`/`api` and cookie behaviour in Safari/Chrome/Firefox | spike | 0 | – |
+| S1 | Spike: DNS records for pre-launch `ny`/`api` (dev team) and cookie behaviour on `ny.`→`api.` in Safari/Chrome/Firefox | spike | 0 | – |
 | S2 | Spike: provision Static Web Apps (Free) from the Aspire AppHost and deploy `web/dist` from Actions | spike | 0 | – |
 | S3 | Spike: WYSIWYG editor choice (TipTap vs Lexical) + HTML sanitising rules | spike | 1 | – |
 | S4 | Spike: Playwright stack startup in CI (webServer vs Aspire.Hosting.Testing) | spike | 0 | 1 |
@@ -101,8 +103,8 @@ Not created yet – to be created as GitHub issues once the plan is approved. ID
 | 2 | Aspire AppHost: Azurite (Tables+Blobs), API, Vite web, ServiceDefaults | feature | 0 | 1 |
 | 3 | PR checks workflow (`api`, `web`, `e2e`, `apphost`) + branch ruleset | chore | 0 | 1 |
 | 4 | Issue templates, PR template, labels, milestones | chore | 0 | – |
-| 5 | Deploy workflow: OIDC, `aspire deploy` to ACA, SWA upload, smoke test | feature | 0 | 2, S2 |
-| 6 | Custom domains + managed certificates (`www`, `api`) | chore | 0 | 5, S1 |
+| 5 | Deploy workflow: **ask Leif for subscription/region/resource group/registry first**, then OIDC, `aspire deploy` to ACA, SWA upload, smoke test | feature | 0 | 2, S2 |
+| 6 | Pre-launch custom domains + managed certificates (`ny` on SWA, `api` on ACA) with `noindex` on `ny` | chore | 0 | 5, S1 |
 | 7 | Auth: Member/Admin login, logout, `me`, policies, rate limit, CSRF header, Data Protection in Blob | feature | 0 | 2 |
 | 8 | Frontend shell: layout, navigation, login UI, services DI context, generated API client | feature | 0 | 7 |
 | E1 | Info pages + WYSIWYG | epic | 1 | E0 |
@@ -110,27 +112,29 @@ Not created yet – to be created as GitHub issues once the plan is approved. ID
 | 10 | Page rendering + menu (public/member) | feature | 1 | 9, 8 |
 | 11 | Admin WYSIWYG editor with sanitising | feature | 1 | 9, S3 |
 | 12 | Migrate historic content | chore | 1 | 11 |
+| C1 | **Cutover:** `www` (+ apex) → SWA – lower TTLs, SWA custom-domain validation + TLS, `FRONTEND_ORIGINS` update, 301s for old URLs, remove `noindex`, smoke test, rollback plan, retire old site after backup ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) | chore | 1 (when criteria met – open question 19) | 6, 12 |
 | E2 | Media library | epic | 2 | E0 |
-| 13 | Media API: albums, SAS upload, thumbnails, visibility | feature | 2 | 7 |
+| 13 | Media API: albums, SAS upload, thumbnails, Member/Admin visibility, `/content` auth check → short-lived SAS redirect, external-video items (only Public media), no public containers | feature | 2 | 7 |
 | 14 | Media gallery UI + insert image in editor | feature | 2 | 13, 11 |
 | E3 | Tilsynsvakt | epic | 3 | E0 |
 | 15 | Tilsynsvakt API: guards, shifts, swaps, sign-off, calendar rules (port + tests) | feature | 3 | 7 |
 | 16 | Tilsynsvakt UI: plan, roster, sign-up, swap, checklist, contacts (PWA cache) | feature | 3 | 15, 8 |
 | 17 | Tilsynsvakt admin UI: guards and duties | feature | 3 | 15 |
-| 18 | Migrate Tilsynsvakt data + redirect `tilsynsvakt.tastaskolekorps.no` | chore | 3 | 16 |
+| 18 | Migrate Tilsynsvakt data (tool in `tools/`, JSON backup, dry-run, verification report) | feature | 3 | 15 |
 | E4 | Flaskeinnsamling | epic | 4 | E0 |
 | 19 | Flaskeinnsamling API: seasons, assignments, reception, import/export, Rodeark PDF (port + tests) | feature | 4 | 7 |
 | 20 | Rode map, reception list, family info page | feature | 4 | 19, 8 |
 | 21 | Flaskeinnsamling admin UI incl. Mottaksliste print | feature | 4 | 19 |
-| 22 | Migrate season data + redirect GitHub Pages | chore | 4 | 20 |
+| 22 | Migrate Flaskeinnsamling season data (tool in `tools/`, JSON backup, dry-run, verification report) | feature | 4 | 19 |
 | E5 | Spond integration | epic | 5 | E0 |
 | 23 | Spond client module (port from tilsynsvakt) + fake Spond for tests | feature | 5 | 2 |
-| 24 | Spond event index: scheduled read → `SpondEvents` table; calendar UI | feature | 5 | 23 |
+| 24 | Spond event index: scheduled read → minimal `SpondEvents` projection ([ADR-0010](adr/0010-spond-integration.md)); calendar UI | feature | 5 | 23 |
 | 25 | Move Tilsynsvakt roster sync into site (scheduled job), disable old workflow | feature | 5 | 23, 18 |
-| 26 | Admin "create/update Spond event" (e.g. Flaskeinnsamling reception) with dry-run preview | feature | 5 | 23 |
+| 26 | Admin "sync now" + dry-run preview of Tilsynsvakt Spond event create/update; Spond credential rotation runbook (writes beyond Tilsynsvakt are out of scope) | feature | 5 | 25 |
 | E6 | Social media | epic | 6 | E0 |
-| 27 | Social media on front page (embed behind consent or server fetch) | feature | 6 | 10 |
+| 27 | Social embeds on front page: Facebook Page Plugin + Instagram featured posts, click-to-load placeholders, embed allow-list in sanitiser/CSP ([ADR-0015](adr/0015-social-media-and-external-embeds.md)) | feature | 6 | 10 |
+| 27b | TikTok creator-profile embed behind feature flag ("maybe") | feature | 6 | 27 |
 | E7 | Decommission | epic | 7 | E3, E4, E5 |
-| 28 | Archive tilsynsvakt/flaskeinnsamling repos and delete their Azure resources (after backup) | chore | 7 | 18, 22, 25 |
-| 29 | Privacy page + cookie/consent text | docs | 1 | 10 |
+| 28 | Redirect old URLs (`tilsynsvakt.tastaskolekorps.no`, Flaskeinnsamling GitHub Pages) to the new routes, then archive both repos and delete their Azure resources (after backup) | feature | 7 | 16, 18, 20, 22, 25 |
+| 29 | Privacy page + cookie/consent text (incl. Spond integration and click-to-load embeds) | docs | 1 | 10 |
 | 30 | Backups: soft delete + admin export | feature | 2 | 9, 13 |

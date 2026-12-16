@@ -8,7 +8,7 @@ One website for Tasta Skolekorps that:
 2. Gives members (families/musicians) a shared login for member-only content and tools.
 3. Gives the board/committees an admin area to edit content and run the band's operational tools.
 4. **Absorbs the two existing tools** – [Tilsynsvakt](https://github.com/tasta-skolekorps/tilsynsvakt) (gym-hall guard roster) and [Flaskeinnsamling](https://github.com/tasta-skolekorps/flaskeinnsamling) (bottle collection fundraiser) – so there is one codebase, one login and one deployment.
-5. Integrates with **Spond** (the band's member app): read and index events, and create/update events.
+5. Integrates with **Spond** (the band's member app): read and index events, and create/update Tilsynsvakt duty events.
 6. Costs as close to **0 NOK/month** as possible, and is maintainable by volunteers.
 
 ### Non-goals (for now)
@@ -21,9 +21,9 @@ One website for Tasta Skolekorps that:
 
 | Role | Authentication | Can do |
 |------|---------------|--------|
-| **Public** | None | Read public pages, public media, public social feed, public parts of Tilsynsvakt/Flaskeinnsamling (e.g. rode map, family info page) |
-| **Member** | Cookie, issued after entering the **shared member password** | Everything Public can + member-only pages/media, Tilsynsvakt sign-up/swap/sign-off/checklist, member event calendar (from Spond index) |
-| **Admin** | Cookie, issued after entering the **separate admin password** | Everything Member can + WYSIWYG page editor, media upload/management, Tilsynsvakt admin (guards, duties), Flaskeinnsamling admin (season, assignments, reception, PDF, import/export), Spond sync/write actions |
+| **Public** | None | Read public pages, **externally hosted video only** (YouTube and similar embeds – no stored photos/files), social embeds (click-to-load), public parts of Tilsynsvakt/Flaskeinnsamling (e.g. rode map, family info page) |
+| **Member** | Cookie, issued after entering the **shared member password** | Everything Public can + member-only pages, **all stored photos/media** (except Admin-only albums), Tilsynsvakt sign-up/swap/sign-off/checklist, member event calendar (from Spond index) |
+| **Admin** | Cookie, issued after entering the **separate admin password** | Everything Member can + WYSIWYG page editor, media upload/management (incl. Admin-only albums), social embed settings, Tilsynsvakt admin (guards, duties), Flaskeinnsamling admin (season, assignments, reception, PDF, import/export), Spond sync ("sync now", dry-run) |
 
 Admin implies Member. Details in [architecture.md § Auth](architecture.md#6-authentication-and-authorization) and [ADR-0008](adr/0008-cookie-auth-shared-passwords.md).
 
@@ -35,10 +35,10 @@ Admin implies Member. Details in [architecture.md § Auth](architecture.md#6-aut
 |------|---------|------|
 | Info pages | Static/historic pages (history, about, contact, join the band, conductors, concerts archive …) rendered from stored HTML | Public / Member (per page visibility flag) |
 | Info pages | **WYSIWYG editor** in admin: create/edit/publish/unpublish pages, slug, title, visibility, menu order, images from media library, revision history | Admin |
-| Media library | Albums, photos (and possibly video), upload, thumbnails, captions, public vs member-only visibility | Public/Member read, Admin write |
-| Social media | Show the band's social media (Facebook / Instagram – ⚠️ to confirm) on the front page; links/share buttons | Public |
-| Spond – read | Scheduled read of Spond events for the band group, stored as an **index** in our data store; event calendar / "what's on" lists on the site | Member (Public for explicitly public events?) |
-| Spond – write | Create/update Spond events from the site (generalising Tilsynsvakt's one-way roster sync, e.g. Flaskeinnsamling reception duties) | Admin (triggered) / scheduled |
+| Media library | Albums, photos/files (uploaded to Blob – **Member-only or Admin-only, never public**), external video items (YouTube and similar – the only media that can be **Public**), upload, thumbnails, captions. Stored media served only via API auth check → short-lived SAS ([ADR-0005](adr/0005-file-storage-azure-blob.md)) | Member read (stored), Public read (external video only), Admin write |
+| Social media | **Facebook** (Page Plugin) and **Instagram** (curated post embeds + profile link) on the front page, **TikTok maybe** (profile embed, feature-flagged); all click-to-load, no Meta/TikTok API ([ADR-0015](adr/0015-social-media-and-external-embeds.md)) | Public (settings: Admin) |
+| Spond – read | Scheduled read with a **personal admin account** (can read everything); only a minimal event projection is stored as an **index**; event calendar / "what's on" lists on the site ([ADR-0010](adr/0010-spond-integration.md)) | Member (Public for events an Admin marks public) |
+| Spond – write | Create/update **Tilsynsvakt duty events only** (today's one-way roster sync, T14). Other writes (e.g. Flaskeinnsamling reception) out of scope | Scheduled / Admin "sync now" |
 | Cross-cutting | Login/logout for Member and Admin, Norwegian UI, mobile-first, accessibility (WCAG 2.1 AA target), privacy page | All |
 
 ### 3.2 Tilsynsvakt (from `tasta-skolekorps/tilsynsvakt`)
@@ -96,14 +96,14 @@ Each phase is a GitHub milestone; each row in [workflow.md § Backlog](workflow.
 
 | Phase | Name | Outcome | Exit criteria |
 |-------|------|---------|---------------|
-| 0 | **Foundations** | Repo scaffold (API, web, Aspire AppHost/ServiceDefaults, test projects), PR checks, deploy on merge, custom domains, Member/Admin login, design shell | Empty site with login deployed to production via `main`; all PR checks green |
+| 0 | **Foundations** | Repo scaffold (API, web, Aspire AppHost/ServiceDefaults, test projects), PR checks, deploy on merge, pre-launch custom domains (`ny.`/`api.`; old site keeps `www`), Member/Admin login, design shell | Empty site with login deployed to production via `main` on `ny.tastaskolekorps.no`; all PR checks green |
 | 1 | **Info pages + WYSIWYG** | Public/member pages rendered from storage, admin editor, menu, historic content migrated | Board can edit and publish pages without a developer |
-| 2 | **Media library** | Albums, upload, thumbnails, public/member visibility, insert into pages | Admin can upload photos and use them in pages |
-| 3 | **Tilsynsvakt** | T1–T13, T15–T16 ported; data migrated from tilsynsvakt table; old site redirects | Guards use the new site; old frontend retired |
-| 4 | **Flaskeinnsamling** | F1–F13 ported; season data migrated; old pages redirect | Next collection run from the new site |
-| 5 | **Spond integration** | Read + index Spond events (calendar), move Tilsynsvakt sync (T14) into site, general "create/update Spond event" capability | Spond sync runs from this repo; old sync workflow disabled |
-| 6 | **Social media** | Social feed/embeds on front page | Front page shows latest posts |
-| 7 | **Decommission** | Archive `tilsynsvakt` and `flaskeinnsamling` repos and their Azure resources | Only one app in Azure |
+| 2 | **Media library** | Albums, upload, thumbnails, Member/Admin visibility for stored media, public external video, insert into member pages | Admin can upload photos and use them in member pages; anonymous users cannot reach any stored file |
+| 3 | **Tilsynsvakt** | T1–T13, T15–T16 ported; data migration as a **separate feature** (issue 18) | Guards use the new site (old frontend shows a "moved" notice until the redirect in Phase 7) |
+| 4 | **Flaskeinnsamling** | F1–F13 ported; season data migration as a **separate feature** (issue 22) | Next collection run from the new site |
+| 5 | **Spond integration** | Read + index Spond events (calendar), move Tilsynsvakt sync (T14) into site, admin "sync now"/dry-run, credential rotation runbook | Spond sync runs from this repo; old sync workflow disabled |
+| 6 | **Social media** | Facebook + Instagram embeds (TikTok maybe) behind click-to-load | Front page shows the Page timeline and featured posts |
+| 7 | **Decommission** | Redirect old URLs, then archive `tilsynsvakt` and `flaskeinnsamling` repos and their Azure resources (separate feature, issue 28) | Only one app in Azure |
 
 Phases 1–2 and 3–4 can run in parallel once Phase 0 is done. The Tilsynsvakt/Flaskeinnsamling ports (3–4) are mostly "re-platforming" of working, tested code and should be cheap; ordering them before or after 1–2 is an open question.
 
@@ -114,7 +114,7 @@ Phases 1–2 and 3–4 can run in parallel once Phase 0 is done. The Tilsynsvakt
 | Azure Container Apps (Consumption, scale to zero, 0.25 vCPU / 0.5 GiB) | ~0 | Free grant: 180,000 vCPU-s, 360,000 GiB-s, 2 M requests per subscription/month (verified on Azure pricing page). ⚠️ The grant is **per subscription** – shared with tilsynsvakt/flaskeinnsamling until they are retired |
 | Azure Static Web Apps Free | 0 | 100 GB bandwidth/month, 250 MB app size, 2 custom domains (verified on Learn quotas page) |
 | Storage account (Tables + Blobs, Standard LRS) | a few NOK/month | Pay per GB + transactions. ⚠️ Unverified exact NOK prices – check the pricing calculator |
-| Azure Container Registry | 0 extra | Reuse shared `leifssharedacr` in `rg-common` (Basic ≈ USD 5/month already paid by sibling apps) |
+| Azure Container Registry | 0 extra if shared | Registry decided at first deployment (question 14); e.g. reusing the siblings' shared Basic ACR (≈ USD 5/month already paid) |
 | Log Analytics | low | Pay per GB ingested; keep log level at Information, no Aspire dashboard in Azure |
 | GitHub Actions | 0 if within plan minutes | ⚠️ `site` is a **private** repo: Actions minutes count against the org plan (public repos are free). Confirm org plan |
 
@@ -123,20 +123,27 @@ Phases 1–2 and 3–4 can run in parallel once Phase 0 is done. The Tilsynsvakt
 Decisions I need from you. Proposed defaults in *italics* – if you agree, just say "defaults OK".
 
 1. **What exactly is "TSK 2027"?** The band's general website, or a site for a specific 2027 event/anniversary? Affects content, lifetime and domain. *Default: general band website; "2027" = this generation of the site.*
-2. **Domain & DNS.** Who controls `tastaskolekorps.no` DNS, and what is on the apex/`www` today? *Default: `www.tastaskolekorps.no` → SWA, `api.tastaskolekorps.no` → Container App, apex redirects to `www`.* (Required for the cookie approach in [ADR-0007](adr/0007-frontend-api-communication-and-cookies.md).)
+2. ✅ **Resolved – Domain & DNS.** Leif: "Dev team does, but existing site uses it for now." → The dev team controls DNS; the old site keeps apex/`www` until cutover. Pre-launch the new site runs on **`ny.tastaskolekorps.no` (SWA) + `api.tastaskolekorps.no` (ACA)**; at cutover `www` (+ apex redirect) moves to SWA while `api.` stays, so cookies remain same-site and logins survive. Cutover plan in [ADR-0007](adr/0007-frontend-api-communication-and-cookies.md) and backlog C1. Follow-ups: questions 19, 20.
 3. **Existing subdomains.** `tilsynsvakt.tastaskolekorps.no` exists. Should it redirect to `www.tastaskolekorps.no/tilsynsvakt` after Phase 3? *Default: yes, redirect; keep the hostname for printed links/Spond descriptions.*
-4. **Consolidation.** OK to migrate the Tilsynsvakt and Flaskeinnsamling data into this site and archive the old repos (Phase 7)? *Default: yes.*
+4. ✅ **Resolved – Consolidation.** Leif: "Yes, but in separate features" → migrate both apps' data and archive the old repos, planned as **separate backlog features**: issue 18 (Tilsynsvakt data migration), issue 22 (Flaskeinnsamling data migration), and later issue 28 (redirects + archive repos + delete Azure resources). The feature ports (15–17, 19–21) do not include migration ([ADR-0014](adr/0014-consolidate-tilsynsvakt-flaskeinnsamling.md)).
 5. **Phase order.** Port Tilsynsvakt/Flaskeinnsamling first (proven features, quick win) or info pages/media first (new value)? *Default: Foundations → Info pages → Tilsynsvakt → Flaskeinnsamling → Media → Spond → Social.*
-6. **Spond scope.** Which Spond data may we read and index (events only? attendance? members/guardians – personal data)? Which events should the site create/update (Tilsynsvakt duties, Flaskeinnsamling reception, concerts…)? Which Spond account do we use, and do you accept the risk of an **unofficial API** ([ADR-0010](adr/0010-spond-integration.md))? *Default: events of group "Tasta Skolekorps - Medlemmer" only; no member data persisted beyond what Tilsynsvakt already uses; dedicated service account.*
-7. **Social media.** Which platforms (Facebook page, Instagram)? Embeds (simple, but third-party cookies → consent banner) or server-side fetch via Meta Graph API (needs app review/tokens)? *Default: start with links + Facebook Page Plugin embed behind a consent click.*
-8. **Media library & consent.** Photos of children need guardian consent (GDPR). Who uploads? Should most media be member-only by default? Video needed (storage/bandwidth cost)? *Default: photos only, member-only by default, public per album by admin decision, max 20 MB per file.*
+6. ✅ **Resolved – Spond scope.** Leif: "Personal admin account, reads everything, updates events for Tilsynsvakt. We accept the risk." → Personal Spond admin account (credentials as secrets); reads everything but stores only a minimal event index and the Spond ids needed for Tilsynsvakt invites; writes only create/update of Tilsynsvakt duty events; risk of the unofficial API accepted. Bus factor, 2FA fragility, rotation and GDPR consequences recorded in [ADR-0010](adr/0010-spond-integration.md) (Accepted). Follow-up: question 23.
+7. ✅ **Resolved – Social media.** Leif: "FB, instagram and maybe TikTok for now." → Facebook Page Plugin + Instagram curated post embeds (+ profile link); TikTok creator-profile embed behind a feature flag. **Official embeds behind click-to-load, no Meta Graph/TikTok API** for now (the Instagram API would need a professional account, a Meta app and token refresh) – [ADR-0015](adr/0015-social-media-and-external-embeds.md). Follow-up: question 21.
+8. ✅ **Resolved – Media visibility.** Leif: "Only youtube-videos and the likes should be public" → Only externally hosted video (YouTube and similar) can be Public. **All photos and uploaded files in Blob storage are Member-only (default) or Admin-only**; no public container; served via API auth check → ≤ 5 min SAS ([ADR-0005](adr/0005-file-storage-azure-blob.md)). Still open from the original question: who uploads, max file size (*default: Admins, 20 MB, photos only – no uploaded video*). Follow-up: question 22.
 9. **Passwords.** One shared Member password and one shared Admin password – who holds them, how are they rotated (rotating logs everyone out)? Is an audit trail ("who edited this page") needed? *Default: stored as GitHub Actions secrets + ACA secrets, rotated yearly at season start; no per-person audit.*
 10. **Tilsynsvakt auth change.** Today guards use an `X-Api-Key` in `localStorage`, and the password is written into Spond event descriptions. Moving to the Member cookie means guards use the common member password. OK? *Default: yes – Spond description will contain the member password like today.*
 11. **Incident report (T10).** Where should submitted incident reports go (email to board, stored for admin)? *Default: stored, visible to Admin, email notification later.*
 12. **Offline support.** Keep offline/PWA support for Tilsynsvakt (phone in the hallway) and Flaskeinnsamling (embedded snapshots)? *Default: PWA app-shell caching for the Tilsynsvakt pages only.*
 13. **Cold starts.** Scale-to-zero means a few seconds' delay for the first request after idle. Acceptable, or pay for `minReplicas = 1` (~USD 10–15/month idle, ⚠️ unverified estimate)? *Default: accept cold starts.*
-14. **Azure.** Same subscription as the sibling apps, region `norwayeast`, new resource group `rg-site-prod`, reuse `leifssharedacr`? *Default: yes.*
+14. ⏸️ **Deferred – Azure subscription, region, resource group (and registry reuse).** Leif: "Ask when deploying." → Decide at the first deployment; issue 5 starts by asking Leif. Docs use no fixed values – any names (e.g. sibling `leifssharedacr`/`rg-common`) are examples only.
 15. **Naming.** .NET project prefix `Tsk.Site` (e.g. `Tsk.Site.Api`)? *Default: yes.*
 16. **Historic content.** Is there an existing site or documents to migrate for the historic pages? Who writes content?
 17. **Branching.** The sibling repos use Squad's `dev`/`preview`/`main` workflow. You asked for production only – OK to use trunk-based development with short-lived branches → PR → squash-merge into `main` (no `dev` branch)? *Default: yes.*
 18. **QuestPDF licence.** QuestPDF's Community licence is free for organisations under USD 1 M revenue (⚠️ verify current terms) – fine for the band? *Default: yes, keep QuestPDF.*
+### New questions raised by the answers (2026-12-16)
+
+19. **Pre-launch hostname and cutover timing.** OK to use `ny.tastaskolekorps.no` for the new frontend until cutover (and `api.tastaskolekorps.no` permanently)? When do we switch `www` – after Phase 1 (info pages + historic content), or later? *Default: yes to `ny`/`api`; cut over when Phase 1 is done and the board has approved the content.*
+20. **The existing site.** What is it (platform/host, who pays), which records does it use (apex, `www`, mail-related records we must not break – MX/SPF ⚠️), and what happens to it after cutover? Does the DNS provider support an apex ALIAS/ANAME (needed to host the apex on SWA)? *Default: migrate content in issue 12, keep the old site running 1–2 weeks after cutover for rollback, take a backup, then cancel; no permanent `gammel.` hostname.*
+21. **Social accounts.** Is the band's Facebook presence a **Page** (the Page Plugin can't show groups/profiles)? Is Instagram a professional (Business/Creator) account, and who admins it (only relevant if we later move to the Instagram API)? Does a TikTok account exist, and is it public and not registered as underage (otherwise it can't be embedded)? *Default: embeds only; TikTok off until an account exists.*
+22. **Public images and embed providers.** With "only YouTube public", public pages can't show any uploaded photo – including historic photos, conductor portraits or concert posters. Is that intended? Which providers count as "the likes" (YouTube, Vimeo, …)? *Default: strict – only band logo/design graphics shipped as static site assets; allow-list YouTube + Vimeo.*
+23. **Spond account owner.** Whose personal account is used, and who is the backup person for rotation? Can a group admin edit Spond events created by another admin (needed if the account is replaced) ⚠️? *Default: owner recorded with the board; rotation runbook in issue 26.*

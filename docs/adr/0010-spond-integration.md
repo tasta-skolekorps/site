@@ -1,6 +1,6 @@
 # ADR-0010: Spond integration via own server-side client for the unofficial API
 
-Status: Proposed · Date: 2026-12-16
+Status: Accepted (scope, account and risk accepted by Leif 2026-12-16) · Date: 2026-12-16
 
 ## Context
 
@@ -14,10 +14,13 @@ Requirement: read and index Spond data, and create/update Spond events. **Spond 
 ## Decision
 
 - Port tilsynsvakt's `SpondClient` into `api/src/Tsk.Site.Api/Infrastructure/Spond` behind **`ISpondClient`**; features use it only through their own services (`SpondEvents`, `Tilsynsvakt` roster sync, …).
-- **Read/index:** scheduled job (every 15–60 min, 06–23 Oslo) reads events for group "Tasta Skolekorps - Medlemmer" in a rolling window and upserts a minimal projection (id, heading, start/end, location, public flag) into `SpondEvents`. No member/guardian personal data persisted.
-- **Write:** only **owned** events (ownership marker in description, as today), always with dry-run preview in admin UI, fail-closed on unexpected shapes.
+- **Account (Leif):** a **personal Spond admin account** – "reads everything, updates events for Tilsynsvakt. We accept the risk." Credentials `SPOND_USERNAME`/`SPOND_PASSWORD` only as GitHub environment secrets → ACA secrets; never in the repo, logs or frontend. Who owns the account is recorded with the board, not in this repo.
+- **Read:** the client may read everything the account can see, but the site **stores only**:
+  - `SpondEvents` index: for events in the band's group(s) in a rolling window (scheduled every 15–60 min, 06–23 Oslo): event id, heading, start/end, location, group/subgroup id, `ownedBySite` flag, site visibility (set by Admin) – for the calendar.
+  - Tilsynsvakt: the Spond member/guardian **ids** needed for invitations, linked to existing guard records (name + phone are already stored by Tilsynsvakt).
+  - **Not stored:** member/guardian profiles, contact details of others, attendance/responses, chat/posts, payments, birth dates. Member data needed for matching (e.g. phone → member id) is read in memory during a sync run and discarded; never logged.
+- **Write:** **only create/update of Tilsynsvakt duty events** (today's roster sync behaviour – ownership marker in description, guardian invites, 48 h reminder, manual-event skip, dry-run default). Any other write – e.g. Flaskeinnsamling reception events, concerts – is out of scope until Leif decides otherwise. Today's sync also replaces/cancels its *own* owned events when a shift changes ⚠️ (confirm this counts as "updates"; behaviour is kept as-is). Fail closed on unexpected shapes.
 - **Scheduling host:** start with a **GitHub Actions cron** that runs the sync job (as tilsynsvakt does today; ⚠️ minutes count against the org plan because `site` is private), and move to an **ACA scheduled job** (`PublishAsScheduledAzureContainerAppJob`) if minutes become an issue.
-- Credentials: dedicated Spond service account; `SPOND_USERNAME`/`SPOND_PASSWORD` only in secrets. No MFA support → account must not require it (⚠️ risk).
 - Tests never call Spond: fake `ISpondClient` + recorded payload fixtures.
 
 ## Alternatives
@@ -30,5 +33,8 @@ Requirement: read and index Spond data, and create/update Spond events. **Spond 
 ## Consequences / risks
 
 - Breakage risk when Spond changes its API → sync fails closed, admin sees last successful sync time; site keeps showing the cached index.
-- Terms-of-service and GDPR risk → data minimisation, Leif to confirm acceptance (open question 6).
-- One shared Spond client replaces the separate tilsynsvakt workflow (Phase 5).
+- Terms-of-service risk of the unofficial API: **accepted by Leif**. Mitigation: data minimisation, polite polling (≤ every 15 min, 06–23), fail closed.
+- **Personal-account dependency / bus factor:** the integration works only while that person has a Spond admin role in the group. Rotation playbook (in the repo's ops docs, Phase 5): another admin logs in once, the dev team replaces both secrets and redeploys, run a dry-run sync and confirm it can still update events created by the previous account ⚠️ (unverified whether group admins can edit events created by another admin). Trigger it when the person leaves the board/band or changes password.
+- **Login fragility:** the client cannot do 2FA/MFA or captcha. If the owner enables 2FA, changes password or Spond challenges the login, sync stops → fails closed, admin page shows last successful sync, the scheduled job fails visibly (Actions/ACA job failure alert). The owner must be told not to enable 2FA on this account.
+- **GDPR:** a personal account with access to children's and guardians' data is used by a machine. The band is the controller; the privacy page must describe the Spond integration and its purpose; only the fields above are persisted; secrets are limited to the `production` environment; sync logs contain counts and event ids only.
+- One shared Spond client replaces the separate tilsynsvakt workflow (Phase 5). Until then the old tilsynsvakt workflow keeps its own credentials; at the switch, only one sync may write.

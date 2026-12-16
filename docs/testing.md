@@ -12,7 +12,7 @@ Decision: [ADR-0011](adr/0011-testing-strategy.md). Principle: test the **contra
 | Frontend unit/component | Vitest + React Testing Library | next to code in `web/src/**` (`*.test.tsx`) | Components and services with fake services from the DI context | Every PR |
 | End-to-end | **Playwright** (`@playwright/test`, TypeScript) | `web/tests/e2e` | Critical user journeys in a real browser against the real API + Azurite | Every PR |
 | Accessibility | `@axe-core/playwright` | inside E2E specs | No serious/critical axe violations on key pages | Every PR |
-| Smoke (prod) | Playwright `@smoke` subset or `curl /health` | same | Deployed site answers and login page loads | After deploy |
+| Smoke (prod) | Playwright `@smoke` subset or `curl /health` | same | Deployed site answers and login page loads; anonymous container listing on the storage account is refused (public access disabled); after cutover also `www` serves the SPA and apex/`ny` redirect | After deploy |
 
 ## 2. WebApplicationFactory integration tests
 
@@ -23,6 +23,12 @@ Decision: [ADR-0011](adr/0011-testing-strategy.md). Principle: test the **contra
   - uses ephemeral Data Protection keys.
 - Helpers: `CreateAnonymousClient()`, `CreateMemberClientAsync()`, `CreateAdminClientAsync()` – log in through the real `/api/auth/login` and keep the cookie (`HandleCookies = true`), so auth is tested the way the browser uses it.
 - Each endpoint gets at least: happy path, validation failure (`400` + `code`), unauthenticated (`401`), wrong role (`403`) where applicable, and concurrency conflict (`409/412`) where applicable.
+- **Media visibility (must-have, [ADR-0005](adr/0005-file-storage-azure-blob.md)):**
+  - anonymous `GET /api/media/{id}/content` for any stored item → `401`; Member on an Admin-only album → `403`; Member on a Member album → `302` whose `Location` is a SAS for exactly that blob with `sp=r`, expiry ≤ 5 min, `spr=https`, and `Cache-Control: private, no-store`;
+  - anonymous album/item listing returns only Public `externalVideo` items – never blob-backed items or their ids;
+  - saving a Public page whose HTML references `/api/media/...` → `400 public_page_member_media`; iframes from non-allow-listed hosts are stripped by the sanitiser;
+  - Azurite contract test: every container's access level is private (`PublicAccessType.None`).
+- **Origins/CSRF:** requests with `Origin` `https://ny.tastaskolekorps.no` or `https://www.tastaskolekorps.no` (per configured `Frontend:Origins`) pass preflight; any other origin (incl. the apex/old site) gets no CORS headers and unsafe methods without `X-Requested-With` → `403`.
 - Program must be visible to tests (`public partial class Program;`).
 - Contract tests: an abstract `XxxStoreContract` test class with two subclasses – in-memory and Azurite (`UseDevelopmentStorage=true` locally / service container in CI, or Aspire's `DistributedApplicationTestingBuilder` to start Azurite). Skipped locally unless Azurite is available (env `TSK_AZURITE=1`), **always run in CI**.
 
@@ -43,10 +49,10 @@ dotnet test Tsk.Site.slnx
 - Auth: a `setup` project logs in as Member and Admin once and saves `storageState` files reused by specs.
 - Page objects per feature in `web/tests/e2e/pages/`.
 - Initial journeys:
-  - Public: front page loads, navigate to an info page, view public album.
-  - Member: login with member password, see member-only page, sign up for a Tilsynsvakt shift, swap request flow.
+  - Public: front page loads, navigate to an info page, social embeds show the click-to-load placeholder and **no request goes to Meta/TikTok/YouTube before the click** (assert via `page.on('request')`), public video album shows only external-video placeholders.
+  - Member: login with member password, see member-only page and member photo album (images load), sign up for a Tilsynsvakt shift, swap request flow.
   - Admin: login with admin password, create + publish page in WYSIWYG editor, see it as Public; upload image; edit rode assignment; download Rodeark PDF (assert `application/pdf`).
-  - Negative: wrong password message (Norwegian), member cannot reach admin routes.
+  - Negative: wrong password message (Norwegian), member cannot reach admin routes; **anonymous user cannot see photos** – gallery shows login prompt, and a media URL captured while logged in returns `401` after logout (new context, no cookie).
 - Artifacts on failure: trace, screenshots, video – uploaded by the workflow.
 
 Run locally:
@@ -64,6 +70,6 @@ See [workflow.md § PR checks](workflow.md#1-pr-checks). Summary: `api` job (bui
 
 ## 5. Rules
 
-- No test calls real Spond, Kartverket, Geonorge or Meta. Use fakes or recorded fixtures (`Rodeark__Tiles=off` as in flaskeinnsamling).
+- No test calls real Spond, Kartverket, Geonorge, Meta, TikTok or YouTube. Use fakes or recorded fixtures (`Rodeark__Tiles=off` as in flaskeinnsamling); E2E blocks those hosts with `page.route` so an accidental load fails the test.
 - A bug fix PR includes a test that fails without the fix.
 - Flaky tests are quarantined with an issue, not retried silently (Playwright `retries: 1` in CI only, failures still reported).

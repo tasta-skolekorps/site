@@ -1,6 +1,6 @@
 # ADR-0014: Consolidate Tilsynsvakt and Flaskeinnsamling into the site
 
-Status: Proposed · Date: 2026-12-16
+Status: Accepted (Leif 2026-12-16: "Yes, but in separate features") · Date: 2026-12-16
 
 ## Context
 
@@ -10,8 +10,8 @@ Requirement: "All features from Tilsynsvakt" and "All features from Flaskeinnsam
 
 - Port both as **feature slices** (`Features/Tilsynsvakt`, `Features/Flaskeinnsamling`) in the site API and as feature folders in the React app, reusing their domain code and tests.
 - Unify auth on site roles: guard actions → Member, admin actions → Admin. Public views stay public.
-- Migrate data with a one-off tool in `tools/` (Table → Table copy, both already Table Storage) after a JSON backup.
-- Redirect old URLs (`tilsynsvakt.tastaskolekorps.no`, `tasta-skolekorps.github.io/flaskeinnsamling/...`) to the new routes; keep printed/Spond links working.
+- **Data migration is a separate feature per app**, not part of the feature ports: one issue for Tilsynsvakt data, one for Flaskeinnsamling data. Each uses a one-off tool in `tools/` (Table → Table copy, both already Table Storage) after a JSON backup, with dry-run, idempotent re-runs and a verification report (counts per table/season).
+- **Redirects and archiving are a later, separate feature:** redirect old URLs (`tilsynsvakt.tastaskolekorps.no`, `tasta-skolekorps.github.io/flaskeinnsamling/...`) to the new routes, keeping printed/Spond links working, then archive the repos.
 - Archive old repos and delete their Azure resources after a full season runs on the new site (Phase 7).
 
 ## Alternatives
@@ -21,5 +21,5 @@ Requirement: "All features from Tilsynsvakt" and "All features from Flaskeinnsam
 
 ## Consequences
 
-- Ports are mostly mechanical; risk is in auth change and data migration – both covered by tests and a dry-run migration.
+- Ports are mostly mechanical; risk is in auth change and data migration – both covered by tests and a dry-run migration. Splitting the migrations out means a port can be merged and tested with seed data before real data is moved.
 - Until Phase 7, the ACA free grant and Spond account are shared by three apps.

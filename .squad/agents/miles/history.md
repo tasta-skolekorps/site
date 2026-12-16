@@ -24,3 +24,10 @@
 - Aspire has no first-party SWA resource (checked source) -> provision via Azure.Provisioning.AppService.StaticSite; PublishAsScheduledAzureContainerAppJob exists for Spond sync.
 - Spond: no official API; reuse tilsynsvakt's own C# SpondClient (Olen/Spond is GPL Python, Spond.API C# immature).
 - site repo is PRIVATE -> Actions minutes count; CodeQL needs GHAS.
+
+### 2026-12-16 – Folded in Leif's answers (DNS, Spond, social, media, consolidation, Azure)
+- DNS: dev team owns it, old site keeps apex/www → pre-launch `ny.` (SWA) + permanent `api.` (ACA); cutover moves only the frontend origin, so the host-only `__Host-` cookie on `api.` survives. SWA Free 2-domain cap: `ny` before, `www`+apex after. Origins are a config list (`Frontend:Origins`).
+- Media: nothing public in Blob (`allowBlobPublicAccess=false`); stored media via `/api/media/{id}/content` → 302 to ≤5 min SAS. Only external video (YouTube etc.) is Public. Public pages can't reference stored media.
+- Spond (ADR-0010 Accepted): personal admin account, store minimal projection only, writes = Tilsynsvakt events only.
+- Social (ADR-0015): embeds + click-to-load; Instagram API (Instagram Login) needs professional account but no FB Page and no App Review for own account (Standard Access) – verified on Meta docs.
+- Migration/archive = separate backlog features; Azure sub/region/RG deferred to first deploy – never hardcode them in docs.

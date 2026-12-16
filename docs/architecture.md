@@ -15,15 +15,16 @@ Status: proposed (2026-12-16). Decisions are recorded as ADRs in [adr/](adr/READ
 | API client | Generated types from the API's OpenAPI doc (`openapi-typescript` + `openapi-fetch`) | Type-safe contract, no hand-written DTOs in TS |
 | WYSIWYG editor | **TipTap** (MIT core, ProseMirror-based) – ⚠️ to confirm in spike vs Lexical | Headless, React-friendly, outputs HTML; server sanitises with `HtmlSanitizer` |
 | Data store | **Azure Table Storage** (same storage account as blobs) | Cheapest viable store; Azurite emulator in Aspire; access patterns are key-based ([ADR-0004](adr/0004-data-store-azure-table-storage.md)) |
-| File storage | **Azure Blob Storage** (media, page HTML bodies, Data Protection keys) | User requirement ([ADR-0005](adr/0005-file-storage-azure-blob.md)) |
+| File storage | **Azure Blob Storage** (media, page HTML bodies, Data Protection keys) – **all containers private**; stored media is Member/Admin-only, served via API-checked short-lived SAS | User requirement; Leif: only external video is public ([ADR-0005](adr/0005-file-storage-azure-blob.md)) |
 | API hosting | **Azure Container Apps**, Consumption, scale to zero | Free grant covers a small band ([ADR-0006](adr/0006-hosting-aca-and-swa.md)) |
 | Frontend hosting | **Azure Static Web Apps, Free plan** | Free, global CDN, free TLS, 2 custom domains ([ADR-0006](adr/0006-hosting-aca-and-swa.md)) |
-| SWA ↔ API | **Same-site custom domains** (`www.` + `api.` under `tastaskolekorps.no`) + credentialed CORS | Free plan can't link a Container App backend ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) |
+| SWA ↔ API | **Same-site custom domains** under `tastaskolekorps.no`: pre-launch `ny.` (SWA) + `api.` (ACA); after cutover `www.` + `api.` – plus credentialed CORS | Free plan can't link a Container App backend; old site keeps `www` until cutover ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) |
+| Social media / external video | Official embeds (Facebook Page Plugin, Instagram post embeds, TikTok profile embed – maybe, YouTube) behind **click-to-load** consent; no Meta/TikTok API | ([ADR-0015](adr/0015-social-media-and-external-embeds.md)) |
 | Auth | ASP.NET Core **cookie authentication**; shared Member password, separate Admin password; Public anonymous | User requirement ([ADR-0008](adr/0008-cookie-auth-shared-passwords.md)) |
 | IaC + local orchestration | **Aspire 13.x** AppHost (C#) – local run *and* `aspire deploy` to Azure | User requirement; same as sibling repos ([ADR-0009](adr/0009-iac-aspire.md)) |
-| Container registry | Existing shared **`leifssharedacr`** (`rg-common`) via `PublishAsExisting` | No extra cost |
+| Container registry | Decided at first deployment (open question 14) – e.g. reuse the siblings' shared ACR via `PublishAsExisting` (*example*) | No extra cost if shared |
 | Observability | Aspire ServiceDefaults (OpenTelemetry, health checks `/health` `/alive`) → Log Analytics in Azure; Aspire dashboard locally | Free locally, low cost in Azure |
-| Spond | Server-side Spond client (ported from tilsynsvakt `SpondClient`) behind `ISpondClient`; scheduled sync as ACA scheduled job or GitHub Action | No official API ([ADR-0010](adr/0010-spond-integration.md)) |
+| Spond | Server-side Spond client (ported from tilsynsvakt `SpondClient`) behind `ISpondClient`, **personal admin account**; reads all, persists a minimal event index; writes only Tilsynsvakt events; scheduled sync as ACA scheduled job or GitHub Action | No official API; risk accepted by Leif ([ADR-0010](adr/0010-spond-integration.md)) |
 | PDF | QuestPDF (existing Rodeark generator) | Proven in flaskeinnsamling |
 | Maps | Leaflet + Kartverket tiles (frontend); server-drawn tiles in PDF | Proven in flaskeinnsamling |
 | Backend tests | xUnit + `Microsoft.AspNetCore.Mvc.Testing` (**WebApplicationFactory**), Azurite-backed contract tests | User requirement ([ADR-0011](adr/0011-testing-strategy.md)) |
@@ -160,7 +161,7 @@ One **Standard LRS StorageV2 account** holds both Tables and Blobs. Aspire runs 
 |-------|--------------|--------|--------------|
 | `Pages` | `page` | slug | get by slug; list all (small) |
 | `PageRevisions` | slug | inverted ticks | latest N revisions of a page |
-| `MediaAlbums` / `MediaItems` | `album` / albumId | albumId / mediaId | list albums; list items in album |
+| `MediaAlbums` / `MediaItems` | `album` / albumId | albumId / mediaId | list albums; list items in album. Item kind `photo`/`file` (blob, visibility Member/Admin) or `externalVideo` (provider + id, visibility Public/Member/Admin) |
 | `TilsynsvaktGuards` | `guard` | guardId | list active guards |
 | `TilsynsvaktShifts` | season (`2026-27`) | `yyyy-MM-dd` | shifts in date range = one partition range query |
 | `TilsynsvaktSwaps` | `swap` | `{date}_{targetDate}` | list pending |
@@ -172,13 +173,16 @@ Properties are JSON-serialised where structures are nested (Table property limit
 
 ### 5.2 Blobs
 
+**No container is publicly readable** – the account has `allowBlobPublicAccess = false`. Only externally hosted video (YouTube and similar, [ADR-0015](adr/0015-social-media-and-external-embeds.md)) can be Public; it is stored as metadata only.
+
 | Container | Access | Contents |
 |-----------|--------|----------|
 | `pages` | private (served via API) | `{slug}/{revision}.html` sanitised HTML |
-| `media-public` | anonymous blob read ⚠️ requires `allowBlobPublicAccess=true` on the account (Aspire default may disable it – verify) | public album originals + thumbnails |
-| `media-members` | private; API issues short-lived **user-delegation SAS** read URLs to Members | member-only media |
-| `uploads` | private | browser uploads directly via short-lived write SAS (avoids streaming big files through ACA); API then validates, generates thumbnails, moves to target container |
+| `media` | private; `GET /api/media/{id}/content?size=thumb\|full` checks the cookie and album visibility (Member/Admin), then `302` → **user-delegation SAS** (single blob, read-only, ≤ 5 min, `Cache-Control: private, no-store`). Anonymous → `401` | all uploaded photos/files + thumbnails |
+| `uploads` | private | browser uploads directly via short-lived write SAS (avoids streaming big files through ACA); API then validates, generates thumbnails, moves to `media` |
 | `dataprotection` | private | ASP.NET Core Data Protection key ring (required so cookies survive scale-to-zero restarts) |
+
+Public pages may not reference stored media (`400 public_page_member_media` on save); site design images ship as static assets in `web/public`.
 
 The API's managed identity gets *Storage Table Data Contributor* and *Storage Blob Data Contributor* (+ *Storage Blob Delegator* for user-delegation SAS) via `WithRoleAssignments`. No connection strings or account keys in Azure.
 
@@ -188,7 +192,8 @@ The API's managed identity gets *Storage Table Data Contributor* and *Storage Bl
 - Policies: `Member` (role Member or Admin), `Admin` (role Admin). Public endpoints have no policy.
 - Cookie: name `__Host-tsk_auth`, **HttpOnly, Secure, SameSite=Lax, Path=/, host-only on `api.tastaskolekorps.no`** (no `Domain` attribute – the `__Host-` prefix enforces this), sliding expiration (Member 30 days, Admin 12 hours – proposal). The SPA never reads the cookie; it asks `GET /api/auth/me`.
 - Return `401/403` (not redirects) for API calls (`Events.OnRedirectToLogin` overridden).
-- **CSRF:** SameSite=Lax blocks cross-*site* POSTs, but sibling subdomains are same-site. Therefore unsafe methods require the custom header `X-Requested-With: tsk-site` (forces a CORS preflight that only our origin passes) and the API checks `Origin` against the allow-list.
+- **CORS origins** come from `Frontend:Origins` (list): pre-launch `https://ny.tastaskolekorps.no`, during cutover `ny` + `www`, afterwards `https://www.tastaskolekorps.no` only. The cookie host (`api.`) never changes, so cutover does not log anyone out ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)).
+- **CSRF:** SameSite=Lax blocks cross-*site* POSTs, but sibling subdomains are same-site – including the **old site on apex/`www` until cutover** and `tilsynsvakt.` on GitHub Pages. Therefore unsafe methods require the custom header `X-Requested-With: tsk-site` (forces a CORS preflight that only our origins pass) and the API checks `Origin` against the allow-list. The `__Host-` prefix prevents those hosts from overwriting our cookie.
 - Rate limiting on login (per IP, e.g. 10/min), mutations and admin routes (as in tilsynsvakt).
 - Password rotation = change the secret and redeploy → old cookies stay valid until expiry unless we include a **password version** claim and validate it on each request (`OnValidatePrincipal`). Proposed: include it, so rotation logs everyone out (same behaviour as tilsynsvakt today).
 - Data Protection keys persisted to Blob storage (see §5.2).
@@ -202,25 +207,29 @@ flowchart LR
     subgraph Users
       B[Browser<br/>public / member / admin]
     end
-    subgraph Azure["Azure subscription (norwayeast)"]
-      SWA["Static Web Apps (Free)<br/>www.tastaskolekorps.no<br/>React SPA"]
+    subgraph Azure["Azure subscription (decided at first deployment)"]
+      SWA["Static Web Apps (Free)<br/>ny.tastaskolekorps.no → www. after cutover<br/>React SPA"]
       subgraph ACAEnv["Container Apps environment (Consumption)"]
         API["Container App: api<br/>api.tastaskolekorps.no<br/>.NET 10 minimal API<br/>min 0 / max 1 replica"]
         JOB["Container Apps Job: spond-sync<br/>(scheduled, optional)"]
       end
       ST[("Storage account<br/>Tables + Blobs")]
       LA[(Log Analytics)]
-      ACR[("leifssharedacr<br/>rg-common")]
+      ACR[("Container registry<br/>(e.g. shared sibling ACR)")]
     end
     SPOND["Spond (unofficial API)"]
     GH["GitHub Actions"]
+    EXT["YouTube / Facebook / Instagram / TikTok<br/>(embeds, after click)"]
+    OLD["Old site<br/>apex/www until cutover"]
 
     B -- "HTML/JS/CSS" --> SWA
     B -- "fetch credentials:include<br/>CORS + cookie (same-site)" --> API
-    B -- "SAS URLs (media)" --> ST
+    B -- "302 → short-lived SAS (members' media)" --> ST
+    B -. "click-to-load iframes" .-> EXT
+    B -. "until cutover" .-> OLD
     API -- "managed identity" --> ST
     JOB -- "managed identity" --> ST
-    API -- "admin-triggered writes" --> SPOND
+    API -- "Tilsynsvakt event create/update<br/>(admin 'sync now')" --> SPOND
     JOB -- "read index / roster sync" --> SPOND
     API --> LA
     GH -- "aspire deploy (OIDC)" --> ACAEnv
@@ -235,6 +244,20 @@ Notes:
 - Container App: 0.25 vCPU / 0.5 GiB, `minReplicas = 0`, `maxReplicas = 1` (single replica keeps in-memory rate limiting and tile cache simple).
 - Aspire dashboard disabled in Azure (`WithDashboard(false)`) to keep cost down.
 - Custom domain on ACA uses the **free managed certificate** (needs a CNAME directly to the app FQDN; app must be reachable during issuance/renewal – verified on Learn). SWA Free gives free TLS on custom domains.
+- Subscription, region, resource group and registry are **not fixed in the docs** – Leif decides them at first deployment (plan open question 14; issue 5 starts by asking). Any names shown are examples.
+
+### 7.1 Domains, pre-launch and cutover
+
+The dev team controls DNS; the old site keeps apex/`www` until cutover ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)).
+
+| Hostname | Before cutover | After cutover |
+|----------|----------------|---------------|
+| `api.tastaskolekorps.no` | ACA (CNAME + `asuid` TXT, managed cert) | unchanged |
+| `ny.tastaskolekorps.no` | SWA (CNAME), `noindex` | removed (or kept as redirect if apex can't go on SWA) |
+| `www.tastaskolekorps.no` | old site | SWA (canonical) |
+| `tastaskolekorps.no` (apex) | old site | 301 → `www` (SWA apex domain with TXT + ALIAS/A ⚠️ DNS-provider dependent, or provider web-forwarding) |
+
+Cutover steps (issue C1): lower TTLs → add `www` (+ apex) custom domain in SWA and wait for TLS *Ready* → deploy API with origins `ny` + `www` → switch DNS → remove `noindex`, add 301s for old URLs → smoke test incl. Safari → after 1–2 weeks drop `ny` from origins/SWA → cancel old hosting after backup. Rollback = point DNS back at the old host.
 
 ## 8. Local development with Aspire
 
@@ -255,8 +278,8 @@ The Aspire dashboard shows logs, traces and URLs. In publish mode the same AppHo
 
 ## 9. Cross-cutting
 
-- **Privacy (GDPR):** data minimisation rules from the sibling repos carry over (names only; no addresses, birth dates, parent contacts; phones only for Tilsynsvakt guards, E.164). Media with children: consent process (open question). Privacy page on the site.
+- **Privacy (GDPR):** data minimisation rules from the sibling repos carry over (names only; no addresses, birth dates, parent contacts; phones only for Tilsynsvakt guards, E.164). Media with children: **all stored media is Member/Admin-only**; only external video embeds can be Public ([ADR-0005](adr/0005-file-storage-azure-blob.md)). Spond is read with a personal admin account; only the fields listed in [ADR-0010](adr/0010-spond-integration.md) are persisted. Third-party embeds load only after a click ([ADR-0015](adr/0015-social-media-and-external-embeds.md)). Privacy page on the site.
 - **Secrets:** only in GitHub Actions secrets (environment `production`) and ACA secrets; never in the repo or frontend. Local: user secrets.
 - **Accessibility:** WCAG 2.1 AA target; Playwright runs `@axe-core/playwright` on key pages.
-- **Content security:** sanitize all WYSIWYG HTML server-side (`HtmlSanitizer`), strict CSP headers via `staticwebapp.config.json`.
+- **Content security:** sanitize all WYSIWYG HTML server-side (`HtmlSanitizer`; iframes only from the embed allow-list), strict CSP headers via `staticwebapp.config.json` (`frame-src` limited to the same allow-list).
 - **Backups:** Table/Blob soft delete + an admin "export all" (JSON + blobs) like flaskeinnsamling's season download.

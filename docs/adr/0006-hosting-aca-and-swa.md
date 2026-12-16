@@ -13,9 +13,9 @@ Verified facts (2026-12-16):
 
 ## Decision
 
-- API: one Container App, 0.25 vCPU / 0.5 GiB, `minReplicas 0`, `maxReplicas 1`, in `norwayeast`, image in shared `leifssharedacr`.
+- API: one Container App, 0.25 vCPU / 0.5 GiB, `minReplicas 0`, `maxReplicas 1`. Subscription, region, resource group and container registry are **decided at first deployment** (Leif: "ask when deploying" – open question 14); they are deployment parameters, never hardcoded in the AppHost.
 - Frontend: SWA Free, `staticwebapp.config.json` with SPA `navigationFallback`, security headers and long cache for hashed assets.
-- Both on custom domains under `tastaskolekorps.no` (see [ADR-0007](0007-frontend-api-communication-and-cookies.md)).
+- Both on custom domains under `tastaskolekorps.no`: pre-launch `ny.` (SWA) + `api.` (ACA) while the old site keeps apex/`www`; at cutover SWA takes `www` (+ apex). SWA Free's **2 custom domains** limit fits: `ny` before, `www` + apex after (see [ADR-0007](0007-frontend-api-communication-and-cookies.md) for the cutover plan).
 
 ## Alternatives
 
@@ -28,3 +28,4 @@ Verified facts (2026-12-16):
 - Cold start of a few seconds after idle on the first API call; the public shell renders immediately from SWA, so only data loads wait. UI shows a loading state.
 - The ACA free grant is shared with the sibling apps until they are decommissioned (ADR-0014).
 - SWA's 100 GB cap is ample because media is served from Blob storage, not SWA.
+- DNS is controlled by the dev team (confirmed by Leif); custom-domain validation records (`asuid` TXT for ACA, CNAME/TXT for SWA) are a manual, documented step in issue 6 and the cutover issue C1.
