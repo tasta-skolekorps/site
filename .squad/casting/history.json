@@ -1,6 +1,63 @@
 {
-  "universe_usage_history": [],
-  "assignment_cast_snapshots": {},
-  "transaction_id": "2f2530e0-3a65-4702-b4d7-2cc0e4c42e2e",
-  "registry_revision": 1
+  "assignment_cast_snapshots": {
+    "cli-cast-r2-2026-12-16T20:27:27.411Z": {
+      "created_at": "2026-12-16T20:27:27.411Z",
+      "agents": [
+        "miles"
+      ],
+      "universe": "cli-cast"
+    },
+    "cli-cast-r3-2026-12-16T20:27:27.996Z": {
+      "created_at": "2026-12-16T20:27:27.996Z",
+      "agents": [
+        "chet"
+      ],
+      "universe": "cli-cast"
+    },
+    "cli-cast-r4-2026-12-16T20:27:28.585Z": {
+      "created_at": "2026-12-16T20:27:28.585Z",
+      "agents": [
+        "dizzy"
+      ],
+      "universe": "cli-cast"
+    },
+    "cli-cast-r5-2026-12-16T20:27:29.126Z": {
+      "created_at": "2026-12-16T20:27:29.126Z",
+      "agents": [
+        "louis"
+      ],
+      "universe": "cli-cast"
+    },
+    "cli-cast-r6-2026-12-16T20:27:29.702Z": {
+      "created_at": "2026-12-16T20:27:29.702Z",
+      "agents": [
+        "wynton"
+      ],
+      "universe": "cli-cast"
+    }
+  },
+  "universe_usage_history": [
+    {
+      "universe": "cli-cast",
+      "used_at": "2026-12-16T20:27:27.411Z"
+    },
+    {
+      "universe": "cli-cast",
+      "used_at": "2026-12-16T20:27:27.996Z"
+    },
+    {
+      "universe": "cli-cast",
+      "used_at": "2026-12-16T20:27:28.585Z"
+    },
+    {
+      "universe": "cli-cast",
+      "used_at": "2026-12-16T20:27:29.126Z"
+    },
+    {
+      "universe": "cli-cast",
+      "used_at": "2026-12-16T20:27:29.702Z"
+    }
+  ],
+  "transaction_id": "132710d2-6b98-47e4-9ed1-d7b88a7738f0",
+  "registry_revision": 6
 }
