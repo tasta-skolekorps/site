@@ -16,7 +16,7 @@ Status: proposed (2026-12-16). Decisions are recorded as ADRs in [adr/](adr/READ
 | WYSIWYG editor | **TipTap** (MIT core, ProseMirror-based) – ⚠️ to confirm in spike vs Lexical | Headless, React-friendly, outputs HTML; server sanitises with `HtmlSanitizer` |
 | Data store | **Azure Table Storage** (same storage account as blobs) | Cheapest viable store; Azurite emulator in Aspire; access patterns are key-based ([ADR-0004](adr/0004-data-store-azure-table-storage.md)) |
 | File storage | **Azure Blob Storage** (media, page HTML bodies, Data Protection keys) – **all containers private**; stored media is Member/Admin-only, served via API-checked short-lived SAS | User requirement; Leif: only external video is public ([ADR-0005](adr/0005-file-storage-azure-blob.md)) |
-| API hosting | **Azure Container Apps**, Consumption, scale to zero | Free grant covers a small band ([ADR-0006](adr/0006-hosting-aca-and-swa.md)) |
+| API hosting | **Azure Container Apps**, Consumption, **always on (`minReplicas 1`)** | No cold starts (Leif: "Delay is not ok"); ≈ USD 4–6/month after the free grant ([ADR-0006](adr/0006-hosting-aca-and-swa.md)) |
 | Frontend hosting | **Azure Static Web Apps, Free plan** | Free, global CDN, free TLS, 2 custom domains ([ADR-0006](adr/0006-hosting-aca-and-swa.md)) |
 | SWA ↔ API | **Same-site custom domains** under `tastaskolekorps.no`: pre-launch `ny.` (SWA) + `api.` (ACA); after cutover `www.` + `api.` – plus credentialed CORS | Free plan can't link a Container App backend; old site keeps `www` until cutover ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) |
 | Social media / external video | Official embeds (Facebook Page Plugin, Instagram post embeds, TikTok profile embed – maybe, YouTube) behind **click-to-load** consent; no Meta/TikTok API | ([ADR-0015](adr/0015-social-media-and-external-embeds.md)) |
@@ -25,7 +25,7 @@ Status: proposed (2026-12-16). Decisions are recorded as ADRs in [adr/](adr/READ
 | Container registry | Decided at first deployment (open question 14) – e.g. reuse the siblings' shared ACR via `PublishAsExisting` (*example*) | No extra cost if shared |
 | Observability | Aspire ServiceDefaults (OpenTelemetry, health checks `/health` `/alive`) → Log Analytics in Azure; Aspire dashboard locally | Free locally, low cost in Azure |
 | Spond | Server-side Spond client (ported from tilsynsvakt `SpondClient`) behind `ISpondClient`, **personal admin account**; reads all, persists a minimal event index; writes only Tilsynsvakt events; scheduled sync as ACA scheduled job or GitHub Action | No official API; risk accepted by Leif ([ADR-0010](adr/0010-spond-integration.md)) |
-| PDF | QuestPDF (existing Rodeark generator) | Proven in flaskeinnsamling |
+| PDF | QuestPDF (existing Rodeark generator), **Community licence** (`QuestPDF.Settings.License = LicenseType.Community`) | Proven in flaskeinnsamling; free for organisations under USD 1 M revenue (plan question 18) |
 | Maps | Leaflet + Kartverket tiles (frontend); server-drawn tiles in PDF | Proven in flaskeinnsamling |
 | Backend tests | xUnit + `Microsoft.AspNetCore.Mvc.Testing` (**WebApplicationFactory**), Azurite-backed contract tests | User requirement ([ADR-0011](adr/0011-testing-strategy.md)) |
 | Frontend tests | Vitest + React Testing Library (unit/component); **Playwright** (`@playwright/test`) E2E | User requirement ([ADR-0011](adr/0011-testing-strategy.md)) |
@@ -180,7 +180,7 @@ Properties are JSON-serialised where structures are nested (Table property limit
 | `pages` | private (served via API) | `{slug}/{revision}.html` sanitised HTML |
 | `media` | private; `GET /api/media/{id}/content?size=thumb\|full` checks the cookie and album visibility (Member/Admin), then `302` → **user-delegation SAS** (single blob, read-only, ≤ 5 min, `Cache-Control: private, no-store`). Anonymous → `401` | all uploaded photos/files + thumbnails |
 | `uploads` | private | browser uploads directly via short-lived write SAS (avoids streaming big files through ACA); API then validates, generates thumbnails, moves to `media` |
-| `dataprotection` | private | ASP.NET Core Data Protection key ring (required so cookies survive scale-to-zero restarts) |
+| `dataprotection` | private | ASP.NET Core Data Protection key ring (required so cookies survive restarts/redeploys) |
 
 Public pages may not reference stored media (`400 public_page_member_media` on save); site design images ship as static assets in `web/public`.
 
@@ -188,7 +188,7 @@ The API's managed identity gets *Storage Table Data Contributor* and *Storage Bl
 
 ## 6. Authentication and authorization
 
-- `POST /api/auth/login` `{ password }` → compares against **Member** and **Admin** password hashes from configuration (ACA secrets) using constant-time comparison → signs in a cookie principal with role claim `Member` or `Admin` (Admin also gets `Member`). `POST /api/auth/logout`, `GET /api/auth/me` (role or anonymous).
+- `POST /api/auth/login` `{ password }` → compares against **Member** and **Admin** password hashes from configuration (ACA secrets – Leif provides the passwords as GitHub `production` secrets and the deploy pipeline pushes them into ACA) using constant-time comparison → signs in a cookie principal with role claim `Member` or `Admin` (Admin also gets `Member`). `POST /api/auth/logout`, `GET /api/auth/me` (role or anonymous).
 - Policies: `Member` (role Member or Admin), `Admin` (role Admin). Public endpoints have no policy.
 - Cookie: name `__Host-tsk_auth`, **HttpOnly, Secure, SameSite=Lax, Path=/, host-only on `api.tastaskolekorps.no`** (no `Domain` attribute – the `__Host-` prefix enforces this), sliding expiration (Member 30 days, Admin 12 hours – proposal). The SPA never reads the cookie; it asks `GET /api/auth/me`.
 - Return `401/403` (not redirects) for API calls (`Events.OnRedirectToLogin` overridden).
@@ -210,7 +210,7 @@ flowchart LR
     subgraph Azure["Azure subscription (decided at first deployment)"]
       SWA["Static Web Apps (Free)<br/>ny.tastaskolekorps.no → www. after cutover<br/>React SPA"]
       subgraph ACAEnv["Container Apps environment (Consumption)"]
-        API["Container App: api<br/>api.tastaskolekorps.no<br/>.NET 10 minimal API<br/>min 0 / max 1 replica"]
+        API["Container App: api<br/>api.tastaskolekorps.no<br/>.NET 10 minimal API<br/>min 1 / max 1 replica (always on)"]
         JOB["Container Apps Job: spond-sync<br/>(scheduled, optional)"]
       end
       ST[("Storage account<br/>Tables + Blobs")]
@@ -241,7 +241,7 @@ flowchart LR
 Notes:
 
 - Aspire has **no first-party Static Web Apps resource** (checked `microsoft/aspire` source on 2026-12-16). Plan: provision the SWA resource from the AppHost with `AddAzureInfrastructure(...)` using `Azure.Provisioning.AppService.StaticSite` (type exists in the SDK), and upload the `web/dist` build in the deploy workflow with `Azure/static-web-apps-deploy` (or SWA CLI). ⚠️ Unverified end-to-end – spike issue S2.
-- Container App: 0.25 vCPU / 0.5 GiB, `minReplicas = 0`, `maxReplicas = 1` (single replica keeps in-memory rate limiting and tile cache simple).
+- Container App: 0.25 vCPU / 0.5 GiB, `minReplicas = 1` (always on – no cold starts, Leif), `maxReplicas = 1` (single replica keeps in-memory rate limiting and tile cache simple).
 - Aspire dashboard disabled in Azure (`WithDashboard(false)`) to keep cost down.
 - Custom domain on ACA uses the **free managed certificate** (needs a CNAME directly to the app FQDN; app must be reachable during issuance/renewal – verified on Learn). SWA Free gives free TLS on custom domains.
 - Subscription, region, resource group and registry are **not fixed in the docs** – Leif decides them at first deployment (plan open question 14; issue 5 starts by asking). Any names shown are examples.
@@ -257,7 +257,7 @@ The dev team controls DNS; the old site keeps apex/`www` until cutover ([ADR-000
 | `www.tastaskolekorps.no` | old site | SWA (canonical) |
 | `tastaskolekorps.no` (apex) | old site | 301 → `www` (SWA apex domain with TXT + ALIAS/A ⚠️ DNS-provider dependent, or provider web-forwarding) |
 
-Cutover steps (issue C1): lower TTLs → add `www` (+ apex) custom domain in SWA and wait for TLS *Ready* → deploy API with origins `ny` + `www` → switch DNS → remove `noindex`, add 301s for old URLs → smoke test incl. Safari → after 1–2 weeks drop `ny` from origins/SWA → cancel old hosting after backup. Rollback = point DNS back at the old host.
+Cutover steps (issue C1): lower TTLs → add `www` (+ apex) custom domain in SWA and wait for TLS *Ready* → deploy API with origins `ny` + `www` → switch DNS → remove `noindex` → smoke test incl. Safari → after 1–2 weeks drop `ny` from origins/SWA. The old site needs no action beyond the DNS switch (Leif); only apex/`www` records change. Rollback = point DNS back at the old host while it still runs.
 
 ## 8. Local development with Aspire
 

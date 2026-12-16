@@ -16,10 +16,12 @@ Workflow `.github/workflows/pr.yml` (to be written in Phase 0), trigger: `pull_r
 
 Also: `concurrency: pr-${{ github.ref }}` with `cancel-in-progress: true`; Dependabot for NuGet, npm and GitHub Actions (weekly, grouped); CodeQL (free for public repos only – ⚠️ the repo is private, so CodeQL requires GitHub Advanced Security; skip unless available).
 
-### Branch protection on `main` (ruleset)
+### Branch protection on `main` (ruleset – created by Leif)
+
+**All changes – code and docs – go via PR to `main`; there is no `dev`/`preview` branch** (Leif). Leif creates the ruleset; the dev team only supplies the check names below.
 
 - Require PR, 0–1 approvals (solo maintainer: 0, but require conversation resolution), squash merge only, linear history.
-- Required status checks: `api`, `web`, `e2e`, `apphost`.
+- Required status checks (job names from `pr.yml`): **`api`**, **`web`** (includes `openapi-drift`), **`e2e`**, **`apphost`**. Add them to the ruleset once issue 3 has merged `pr.yml` – a required check that never runs blocks every PR. Until then the ruleset requires a PR only.
 - Block force pushes and deletions. Auto-delete head branches.
 
 ## 2. Deploy on merge to `main`
@@ -48,7 +50,7 @@ Why `aspire deploy` rather than `azd`: the sibling repos already deploy successf
 | Name | Type | Scope |
 |------|------|-------|
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` | variables (values from Leif at first deployment) | environment `production` |
-| `MEMBER_PASSWORD`, `ADMIN_PASSWORD` | secrets | environment `production` |
+| `MEMBER_PASSWORD`, `ADMIN_PASSWORD` | secrets – **provided by Leif**; the deploy passes them as Aspire parameters → ACA secrets. Rotate by updating the secret and re-running the deploy (logs everyone out) | environment `production` |
 | `SPOND_USERNAME`, `SPOND_PASSWORD` | secrets – personal Spond admin account ([ADR-0010](adr/0010-spond-integration.md)); rotate when the owner changes | environment `production` (Phase 5) |
 | `FRONTEND_ORIGINS` (comma-separated; pre-launch `https://ny.tastaskolekorps.no`, cutover `ny` + `www`, then `https://www.tastaskolekorps.no`) | variable | environment `production` |
 
@@ -80,7 +82,7 @@ Every change starts as a GitHub issue; every PR closes (or references) an issue.
 - Commits: English, imperative ("Add member login endpoint"). Conventional Commits prefixes optional.
 - PR title: same as the issue title; PR body starts with **`Closes #N`** (or `Refs #N` for partial work) so the issue is linked and auto-closed on merge.
 - PR template (Phase 0): Summary, `Closes #`, screenshots for UI, test evidence (which tests added), checklist (docs updated, no secrets, Norwegian UI texts reviewed, privacy rules respected).
-- Squash merge → deploy. Small PRs (one issue each).
+- Squash merge → deploy. Small PRs (one issue each). No direct pushes to `main`, including docs.
 
 ## 4. Definition of done
 
@@ -90,7 +92,7 @@ Every change starts as a GitHub issue; every PR closes (or references) an issue.
 
 ## 5. Proposed initial backlog
 
-Not created yet – to be created as GitHub issues once the plan is approved. IDs are placeholders.
+Not created yet – to be created as GitHub issues once the plan is approved. IDs are placeholders. Each feature is planned in detail when implementation starts (in its issue).
 
 | ID | Title | Type | Phase | Depends on |
 |----|-------|------|-------|-----------|
@@ -101,7 +103,7 @@ Not created yet – to be created as GitHub issues once the plan is approved. ID
 | S4 | Spike: Playwright stack startup in CI (webServer vs Aspire.Hosting.Testing) | spike | 0 | 1 |
 | 1 | Scaffold repo: `api/`, `web/`, `aspire/`, solution, central packages, `global.json` | chore | 0 | – |
 | 2 | Aspire AppHost: Azurite (Tables+Blobs), API, Vite web, ServiceDefaults | feature | 0 | 1 |
-| 3 | PR checks workflow (`api`, `web`, `e2e`, `apphost`) + branch ruleset | chore | 0 | 1 |
+| 3 | PR checks workflow (`api`, `web`, `e2e`, `apphost`); hand the check names to Leif for the `main` ruleset | chore | 0 | 1 |
 | 4 | Issue templates, PR template, labels, milestones | chore | 0 | – |
 | 5 | Deploy workflow: **ask Leif for subscription/region/resource group/registry first**, then OIDC, `aspire deploy` to ACA, SWA upload, smoke test | feature | 0 | 2, S2 |
 | 6 | Pre-launch custom domains + managed certificates (`ny` on SWA, `api` on ACA) with `noindex` on `ny` | chore | 0 | 5, S1 |
@@ -111,14 +113,14 @@ Not created yet – to be created as GitHub issues once the plan is approved. ID
 | 9 | Pages API: CRUD, publish, visibility, revisions (Table + Blob) | feature | 1 | 7 |
 | 10 | Page rendering + menu (public/member) | feature | 1 | 9, 8 |
 | 11 | Admin WYSIWYG editor with sanitising | feature | 1 | 9, S3 |
-| 12 | Migrate historic content | chore | 1 | 11 |
-| C1 | **Cutover:** `www` (+ apex) → SWA – lower TTLs, SWA custom-domain validation + TLS, `FRONTEND_ORIGINS` update, 301s for old URLs, remove `noindex`, smoke test, rollback plan, retire old site after backup ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) | chore | 1 (when criteria met – open question 19) | 6, 12 |
+| 12 | Import historic content from **lydenavtasta.no** (one-time scrape/import into pages; details planned in the issue) | chore | 1 | 11 |
+| C1 | **Cutover:** `www` (+ apex) → SWA – lower TTLs, SWA custom-domain validation + TLS, `FRONTEND_ORIGINS` update, apex → `www` 301, remove `noindex`, smoke test, rollback plan; no other action on the old site ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) | chore | 1 (timing decided in the issue) | 6, 12 |
 | E2 | Media library | epic | 2 | E0 |
 | 13 | Media API: albums, SAS upload, thumbnails, Member/Admin visibility, `/content` auth check → short-lived SAS redirect, external-video items (only Public media), no public containers | feature | 2 | 7 |
 | 14 | Media gallery UI + insert image in editor | feature | 2 | 13, 11 |
 | E3 | Tilsynsvakt | epic | 3 | E0 |
 | 15 | Tilsynsvakt API: guards, shifts, swaps, sign-off, calendar rules (port + tests) | feature | 3 | 7 |
-| 16 | Tilsynsvakt UI: plan, roster, sign-up, swap, checklist, contacts (PWA cache) | feature | 3 | 15, 8 |
+| 16 | Tilsynsvakt UI: plan, roster, sign-up, swap, checklist, contacts (no offline/PWA) | feature | 3 | 15, 8 |
 | 17 | Tilsynsvakt admin UI: guards and duties | feature | 3 | 15 |
 | 18 | Migrate Tilsynsvakt data (tool in `tools/`, JSON backup, dry-run, verification report) | feature | 3 | 15 |
 | E4 | Flaskeinnsamling | epic | 4 | E0 |

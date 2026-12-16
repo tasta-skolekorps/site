@@ -1,8 +1,8 @@
 # TSK 2027 site – planning docs
 
-Planning and architecture documents for `tasta-skolekorps/site`, the website for Tasta Skolekorps (TSK 2027).
+Planning and architecture documents for `tasta-skolekorps/site`, the general website for Tasta Skolekorps. "TSK 2027" = **Tasta Skolekorps 2027**.
 
-> **Status:** proposal / plan (2026-12-16). No code has been written yet. Everything here is open for discussion – see [Open questions](plan.md#open-questions-for-leif).
+> **Status:** proposal / plan (2026-12-16). No code has been written yet. Everything here is open for discussion – see [Open questions](plan.md#open-questions-for-leif). Each feature is planned in detail when implementation starts (in its issue).
 
 | Document | Contents |
 |----------|----------|

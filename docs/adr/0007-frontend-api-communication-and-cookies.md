@@ -1,12 +1,12 @@
 # ADR-0007: SWA ↔ API – same-site custom domains + credentialed CORS (pre-launch on `ny.`, cutover to `www.`)
 
-Status: Proposed (DNS ownership confirmed by Leif 2026-12-16; hostnames to confirm – open question 19) · Date: 2026-12-16
+Status: Accepted (DNS ownership and `ny.` hostname confirmed by Leif 2026-12-16) · Date: 2026-12-16
 
 ## Context
 
 The SPA is on SWA Free; the API is on ACA. SWA Free **cannot** link/proxy to a Container App (Standard only). Auth uses cookies. If the SPA runs on `*.azurestaticapps.net` and the API on `*.azurecontainerapps.io`, they are different **sites** (both are on the Public Suffix List), so the auth cookie is a *third-party* cookie: it needs `SameSite=None` and is blocked by Safari (ITP) and by browsers that restrict third-party cookies. That breaks login for many users.
 
-Leif (2026-12-16): the **dev team controls DNS** for `tastaskolekorps.no`, but the **existing site keeps the domain for now** (apex/`www` ⚠️ assumed – confirm which records it uses, open question 20). The new site must run in production *before* it takes over `www`.
+Leif (2026-12-16): the **dev team controls DNS** for `tastaskolekorps.no`, but the **existing site keeps the domain for now** (apex/`www`). Leif: "ny. is OK, nvm the current site" – the old site needs no action from us beyond the DNS switch. The new site must run in production *before* it takes over `www`.
 
 ## Decision
 
@@ -35,15 +35,15 @@ Why `ny.` + `api.`:
 
 ### Cutover plan (`www`/apex → new site)
 
-Backlog item C1 ([workflow.md § Backlog](../workflow.md#5-proposed-initial-backlog)). Timing/criteria: open question 19.
+Backlog item C1 ([workflow.md § Backlog](../workflow.md#5-proposed-initial-backlog)). Timing is decided in C1 (default: when Phase 1 is done and the board has approved the content).
 
-1. **Prepare (≥ 48 h before):** lower the TTL of apex/`www` records to 300 s; take a content/backup export of the old site (open question 20); list old URLs that need redirects (history pages, PDFs, printed links) and add them to `staticwebapp.config.json` `routes` as 301s.
+1. **Prepare (≥ 48 h before):** lower the TTL of the apex/`www` records to 300 s. Change only these web records; leave all other records (e.g. mail) untouched. No backup or redirect map of the old site (Leif: "nvm the current site").
 2. **Add the custom domain in SWA:** add `www.tastaskolekorps.no` to the SWA resource (CNAME validation needs the CNAME to point at the SWA hostname, so do it in the change window) and, if used, the apex (TXT validation + ALIAS/ANAME or A record – ⚠️ depends on the DNS provider supporting apex aliasing). SWA issues free TLS certificates automatically; wait until the domain shows *Ready* and `https://www.` serves the new site.
 3. **SWA Free allows 2 custom domains** (verified, ADR-0006). Pre-launch uses 1 (`ny`). After cutover use `www` + apex; remove `ny` (if apex can't be hosted on SWA, keep `ny` and redirect the apex with the DNS provider's web forwarding ⚠️ HTTPS support varies). A small SPA guard redirects any non-canonical host to `https://www.tastaskolekorps.no` + path, and every page sets `<link rel="canonical">`.
 4. **CORS/origins:** deploy with `FRONTEND_ORIGINS=https://ny…,https://www…` before switching DNS; after cutover and a grace period (1–2 weeks), deploy with `www` only. `api.` and its managed certificate are untouched.
 5. **Remove pre-launch noindex**, submit the sitemap, smoke-test (`@smoke` against `www`, login in Safari/iOS).
-6. **Rollback:** point `www`/apex records back to the old host (TTL 300 s makes this quick); the old site stays running until the new one has been live for an agreed period.
-7. **Old site's fate:** content migrated in Phase 1 (issue 12); after the grace period the old hosting is cancelled and its backup archived with the band (not in this repo). No permanent `gammel.` hostname unless Leif wants one (open question 20).
+6. **Rollback:** point `www`/apex records back to the old host (TTL 300 s makes this quick) – possible as long as the old site is still running.
+7. **Old site's fate:** not handled by this project – no action beyond the DNS switch (Leif). Historic content comes from lydenavtasta.no instead (issue 12).
 
 ## Alternatives
 
@@ -54,7 +54,7 @@ Backlog item C1 ([workflow.md § Backlog](../workflow.md#5-proposed-initial-back
 | Wait for cutover before deploying anything | 0 | Same | ❌ Blocks testing in production for months |
 | Pre-launch pair on a different domain (e.g. a spare `.no`) | ~NOK 100/yr | Same-site within that domain, but the API host and cookie change at cutover | ❌ Everyone re-logs in; double DNS/TLS work |
 | SWA Standard linked backend (`/api` proxy) | ~USD 9/month ⚠️ | Same-origin; simplest | Fallback |
-| SPA served by the API container | 0 | Same-origin | Fallback (loses CDN, cold start on page loads) |
+| SPA served by the API container | 0 | Same-origin | Fallback (loses CDN, couples deploys) |
 | Token in `localStorage` (as tilsynsvakt does today) | 0 | No cookies | ❌ User asked for cookies; XSS-exposed tokens |
 
 ## Consequences

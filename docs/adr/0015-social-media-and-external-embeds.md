@@ -19,10 +19,10 @@ Facts checked on Meta/TikTok developer docs on 2026-12-16:
 1. **Embeds, not APIs, for Phase 6.** No Meta app, no TikTok developer app, no stored social tokens.
    - **Facebook:** Page Plugin (`timeline` tab) on the front page.
    - **Instagram:** profile link/button + a short admin-curated list of **featured post URLs** rendered with the official embed. Admin pastes a post URL; we store only the URL.
-   - **TikTok ("maybe"):** behind a feature flag; Creator Profile embed if the band has a public, non-underage account (open question 21).
+   - **TikTok ("maybe"):** behind a feature flag; Creator Profile embed if the band has a public, non-underage account (plan question 21 – details deferred to issue 27b).
    - **YouTube "and the likes"** (Vimeo …): media-library items of kind *external video* (provider + id); the only media that can be Public. Rendered via `youtube-nocookie.com` / provider player iframe.
 2. **Click-to-load (two-click) consent.** Nothing third-party is loaded on page view. Each embed shows a local placeholder ("Vis innhold fra Facebook – dette laster inn informasjonskapsler fra Meta") with a link to the original; one click loads it, with an optional "remember my choice" stored in `localStorage` (no cookie banner needed for our own site).
-3. **Allow-list** of embed providers (`facebook.com`, `instagram.com`, `tiktok.com`, `youtube-nocookie.com`, `player.vimeo.com` ⚠️ confirm list – open question 22) enforced in three places: the API's URL validation, the HTML sanitiser (iframes in WYSIWYG pages only from the allow-list) and CSP `frame-src`/`script-src` in `staticwebapp.config.json`.
+3. **Allow-list** of embed providers (`facebook.com`, `instagram.com`, `tiktok.com`, `youtube-nocookie.com`, `player.vimeo.com` ⚠️ confirm list in issue 27 – plan question 22) enforced in three places: the API's URL validation, the HTML sanitiser (iframes in WYSIWYG pages only from the allow-list) and CSP `frame-src`/`script-src` in `staticwebapp.config.json`.
 4. Backend: `Features/Social` only stores settings (Page URL, Instagram handle, featured post URLs, TikTok handle, enabled flags) – Admin-editable, Public-readable. No server-side calls to Meta/TikTok.
 
 ## Alternatives
@@ -38,6 +38,6 @@ Facts checked on Meta/TikTok developer docs on 2026-12-16:
 ## Consequences
 
 - Phase 6 is small: one settings slice, placeholder component, CSP/sanitiser allow-list. Tests use the placeholder state only; no test loads real Meta/TikTok/YouTube scripts.
-- Requires the band's Facebook presence to be a **Page** (not a group/profile) – open question 21.
+- Requires the band's Facebook presence to be a **Page** (not a group/profile) – confirmed when implementing issue 27 (plan question 21; Leif: "we can specify details on SoMe when implementing it").
 - Moving to the Instagram API later needs a professional account and someone with admin rights to do the one-time login; tracked as a possible follow-up issue, not in the initial backlog.
 - Privacy page must list Meta, TikTok and YouTube as third parties that load only after a click.

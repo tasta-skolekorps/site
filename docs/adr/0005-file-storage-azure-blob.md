@@ -30,8 +30,8 @@ Leif (2026-12-16): **"Only youtube-videos and the likes should be public."** Pho
 
 ## Consequences
 
-- Every stored image costs one API request (redirect) – cheap, but it wakes the container after idle (cold start on member galleries).
+- Every stored image costs one API request (redirect) – cheap; the API is always on (ADR-0006), so no cold start.
 - A leaked SAS URL is valid for at most 5 minutes; logging out does not revoke URLs already issued (accepted).
-- Public pages can only show text, static site assets and allow-listed external embeds; if the board later wants public photos, that needs a new decision (open question 22).
+- Public pages can only show text, static site assets and allow-listed external embeds; if the board later wants public photos, that needs a new decision (plan question 22, deferred to issue 13).
 - Need a blob CORS configuration in the AppHost (verify it can be set through `ConfigureInfrastructure` ⚠️).
 - Thumbnail generation in the API (e.g. ImageSharp – ⚠️ check its licence; SkiaSharp as MIT alternative).

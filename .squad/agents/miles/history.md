@@ -31,3 +31,9 @@
 - Spond (ADR-0010 Accepted): personal admin account, store minimal projection only, writes = Tilsynsvakt events only.
 - Social (ADR-0015): embeds + click-to-load; Instagram API (Instagram Login) needs professional account but no FB Page and no App Review for own account (Standard Access) – verified on Meta docs.
 - Migration/archive = separate backlog features; Azure sub/region/RG deferred to first deploy – never hardcode them in docs.
+
+### 2026-12-16 – Third round of Leif's answers
+- Planning principle: each feature is planned in detail in its issue; plan.md keeps only blocking questions open (5, 10, 11, 15) – the rest are Resolved or Deferred to a named issue.
+- ACA now always on (`minReplicas 1`): ≈ USD 4–6/month idle. Rates came from the Azure Retail Prices API (`prices.azure.com/api/retail/prices`), because the pricing page renders prices client-side. Idle vCPU is 1/8 of active; memory costs the same idle or active.
+- QuestPDF Community: free under USD 1 M revenue / qualifying non-profits; government/public-sector excluded → note that the band must be its own legal entity.
+- Old site is out of scope (DNS switch only); historic content comes from lydenavtasta.no (issue 12). Leif creates the `main` ruleset; add required checks only after `pr.yml` exists.
