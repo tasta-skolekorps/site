@@ -1,0 +1,69 @@
+# Testing strategy
+
+Decision: [ADR-0011](adr/0011-testing-strategy.md). Principle: test the **contract** (HTTP behaviour, UI behaviour) rather than implementation details; every feature issue lists the tests that prove it.
+
+## 1. Test pyramid
+
+| Layer | Tool | Location | What it proves | Runs |
+|-------|------|----------|----------------|------|
+| Backend unit | xUnit | `api/tests/Tsk.Site.Api.Tests` (`Unit/` folders per feature) | Pure domain rules (shift calendar, collection schedule, phone normalisation, Spond sync planner) | Every PR |
+| Backend integration | xUnit + **`WebApplicationFactory<Program>`** (`Microsoft.AspNetCore.Mvc.Testing`) | `api/tests/Tsk.Site.Api.Tests` (`Features/<Feature>/`) | Real HTTP pipeline: routing, auth policies, validation, ProblemDetails codes, CORS, rate limits – with in-memory stores and fake Spond | Every PR |
+| Store contract | xUnit against **Azurite** | `api/tests/Tsk.Site.Api.ContractTests` | Table/Blob store implementations behave like the in-memory fakes (same test suite run against both) | Every PR (Azurite as a service container) |
+| Frontend unit/component | Vitest + React Testing Library | next to code in `web/src/**` (`*.test.tsx`) | Components and services with fake services from the DI context | Every PR |
+| End-to-end | **Playwright** (`@playwright/test`, TypeScript) | `web/tests/e2e` | Critical user journeys in a real browser against the real API + Azurite | Every PR |
+| Accessibility | `@axe-core/playwright` | inside E2E specs | No serious/critical axe violations on key pages | Every PR |
+| Smoke (prod) | Playwright `@smoke` subset or `curl /health` | same | Deployed site answers and login page loads | After deploy |
+
+## 2. WebApplicationFactory integration tests
+
+- A shared `ApiFactory : WebApplicationFactory<Program>` fixture:
+  - sets environment `Testing` and test configuration (Member/Admin test passwords, `Frontend:Origin`),
+  - replaces stores via `ConfigureTestServices` with **in-memory fakes** (`InMemoryPagesStore`, `InMemoryTilsynsvaktStore` …) and `ISpondClient` with a fake,
+  - replaces `TimeProvider` with `FakeTimeProvider` (`Microsoft.Extensions.TimeProvider.Testing`) for date rules,
+  - uses ephemeral Data Protection keys.
+- Helpers: `CreateAnonymousClient()`, `CreateMemberClientAsync()`, `CreateAdminClientAsync()` – log in through the real `/api/auth/login` and keep the cookie (`HandleCookies = true`), so auth is tested the way the browser uses it.
+- Each endpoint gets at least: happy path, validation failure (`400` + `code`), unauthenticated (`401`), wrong role (`403`) where applicable, and concurrency conflict (`409/412`) where applicable.
+- Program must be visible to tests (`public partial class Program;`).
+- Contract tests: an abstract `XxxStoreContract` test class with two subclasses – in-memory and Azurite (`UseDevelopmentStorage=true` locally / service container in CI, or Aspire's `DistributedApplicationTestingBuilder` to start Azurite). Skipped locally unless Azurite is available (env `TSK_AZURITE=1`), **always run in CI**.
+
+Run locally:
+
+```text
+dotnet test Tsk.Site.slnx
+```
+
+## 3. Playwright E2E
+
+- Config in `web/playwright.config.ts`; projects: Chromium (required in CI), WebKit + mobile viewport (Pixel/iPhone emulation) – WebKit matters because Safari is strictest on cookies.
+- **Stack under test:** API (`Testing` environment with Azurite-backed stores and fake Spond) + built frontend (`vite preview`). Two options – pick in spike S4:
+  1. Playwright `webServer` starts `dotnet run --project api/src/Tsk.Site.Api` and `npm run preview`, with Azurite running as a CI service container; or
+  2. A test fixture starts the full **Aspire AppHost** with `Aspire.Hosting.Testing` in a "test" profile and exposes the URLs to Playwright.
+  Default: option 1 (simpler, faster in CI).
+- Test data: seeded through admin API calls in `globalSetup` (no direct storage access), each spec uses unique names to stay independent.
+- Auth: a `setup` project logs in as Member and Admin once and saves `storageState` files reused by specs.
+- Page objects per feature in `web/tests/e2e/pages/`.
+- Initial journeys:
+  - Public: front page loads, navigate to an info page, view public album.
+  - Member: login with member password, see member-only page, sign up for a Tilsynsvakt shift, swap request flow.
+  - Admin: login with admin password, create + publish page in WYSIWYG editor, see it as Public; upload image; edit rode assignment; download Rodeark PDF (assert `application/pdf`).
+  - Negative: wrong password message (Norwegian), member cannot reach admin routes.
+- Artifacts on failure: trace, screenshots, video – uploaded by the workflow.
+
+Run locally:
+
+```text
+cd web
+npx playwright install --with-deps   # first time
+npm run test:e2e                      # starts servers via webServer config
+npx playwright test --ui              # interactive
+```
+
+## 4. In CI
+
+See [workflow.md § PR checks](workflow.md#1-pr-checks). Summary: `api` job (build, format, unit + integration + contract tests with Azurite service), `web` job (lint, typecheck, Vitest, build), `e2e` job (Playwright, Chromium + WebKit, with Azurite service). All three are **required status checks** on `main`. Test results are published as JUnit/TRX summaries; Playwright report uploaded as an artifact.
+
+## 5. Rules
+
+- No test calls real Spond, Kartverket, Geonorge or Meta. Use fakes or recorded fixtures (`Rodeark__Tiles=off` as in flaskeinnsamling).
+- A bug fix PR includes a test that fails without the fix.
+- Flaky tests are quarantined with an issue, not retried silently (Playwright `retries: 1` in CI only, failures still reported).
