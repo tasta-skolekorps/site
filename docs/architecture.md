@@ -271,7 +271,7 @@ aspire run            # or: dotnet run --project aspire/Tsk.Site.AppHost
 
 AppHost (local mode) starts:
 
-1. **Azurite** (persistent container + data volume) for Tables and Blobs via `AddAzureStorage("storage").RunAsEmulator(...)`.
+1. **Azurite** (container + data volume, so data survives restarts) for Tables and Blobs via `AddAzureStorage("storage").RunAsEmulator(...)`.
 2. **api** project with `WithReference(tables)`, `WithReference(blobs)`, `WaitFor(storage)`, dev-only Member/Admin passwords from user secrets/parameters.
 3. **web** via `AddViteApp("web", "../../web")` (`Aspire.Hosting.JavaScript`) with `WithReference(api)`; Vite's dev proxy forwards `/api` to the API → same-origin locally, no CORS/cookie issues.
 4. **Spond**: a fake Spond HTTP server (or `Spond:Mode=Fake`) by default – real Spond is never called from local dev unless explicitly configured.
