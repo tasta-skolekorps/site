@@ -12,6 +12,15 @@ Contains the website for TSK 2027 with all components
 
 ## Run locally
 
+The first time, choose a local Member and Admin password. Any text will do, but the two must differ. They are stored in your user secrets, outside the repository. Never use the real ones here.
+
+```text
+aspire secret set Parameters:member-password <choose-one> --apphost aspire/Tsk.Site.AppHost
+aspire secret set Parameters:admin-password <choose-another> --apphost aspire/Tsk.Site.AppHost
+```
+
+Without them the dashboard asks for the values before it starts the API.
+
 Start Docker, then run from the repository root:
 
 ```text

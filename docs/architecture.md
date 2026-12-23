@@ -195,7 +195,8 @@ The API's managed identity gets *Storage Table Data Contributor* and *Storage Bl
 - **CORS origins** come from `Frontend:Origins` (list): pre-launch `https://ny.tastaskolekorps.no`, during cutover `ny` + `www`, afterwards `https://www.tastaskolekorps.no` only. The cookie host (`api.`) never changes, so cutover does not log anyone out ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)).
 - **CSRF:** SameSite=Lax blocks cross-*site* POSTs, but sibling subdomains are same-site – including the **old site on apex/`www` until cutover** and `tilsynsvakt.` on GitHub Pages. Therefore unsafe methods require the custom header `X-Requested-With: tsk-site` (forces a CORS preflight that only our origins pass) and the API checks `Origin` against the allow-list. The `__Host-` prefix prevents those hosts from overwriting our cookie.
 - Rate limiting on login (per IP, e.g. 10/min), mutations and admin routes (as in tilsynsvakt).
-- Password rotation = change the secret and redeploy → old cookies stay valid until expiry unless we include a **password version** claim and validate it on each request (`OnValidatePrincipal`). Proposed: include it, so rotation logs everyone out (same behaviour as tilsynsvakt today).
+- Password rotation = change the secret and redeploy. A **password version** claim, checked on every request (`OnValidatePrincipal`), rejects old cookies for that role only.
+- Logout removes the cookie from the browser. There is no server-side session list, so a copied cookie stays valid until it expires or the password changes.
 - Data Protection keys persisted to Blob storage (see §5.2).
 
 See [ADR-0008](adr/0008-cookie-auth-shared-passwords.md) and [ADR-0007](adr/0007-frontend-api-communication-and-cookies.md).

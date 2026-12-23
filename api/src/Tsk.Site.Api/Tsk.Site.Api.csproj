@@ -6,6 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Azure.Storage.Blobs" />
+    <PackageReference Include="Azure.Extensions.AspNetCore.DataProtection.Blobs" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <!-- Writes obj/Tsk.Site.Api.json on build; the web types are generated from it. -->
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
