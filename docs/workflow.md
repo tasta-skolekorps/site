@@ -4,14 +4,14 @@ Decisions: [ADR-0012 CI/CD](adr/0012-ci-cd-github-actions.md), [ADR-0013 issue-d
 
 ## 1. PR checks
 
-Workflow [`.github/workflows/pr.yml`](../.github/workflows/pr.yml), trigger: `pull_request` to `main` (+ `workflow_dispatch`). Path filters are **not** used on required jobs (skipped required checks block merging); jobs are fast enough to always run. `api` and `web` exist; `apphost` and `e2e` are still to be added (issue 3, parts 3b and 3c).
+Workflow [`.github/workflows/pr.yml`](../.github/workflows/pr.yml), trigger: `pull_request` to `main` (+ `workflow_dispatch`). Path filters are **not** used on required jobs (skipped required checks block merging); jobs are fast enough to always run. `api`, `web` and `apphost` exist; `e2e` is still to be added (issue 3, part 3c).
 
 | Job | Runner | Steps | Required |
 |-----|--------|-------|----------|
 | `api` | ubuntu-latest, Azurite service container | checkout → setup-dotnet (from `global.json`) → `dotnet restore` → `dotnet format --verify-no-changes` → `dotnet build -warnaserror` → `dotnet test` (unit, WebApplicationFactory, Azurite contract tests) → publish test summary | ✅ |
 | `web` | ubuntu-latest | checkout → setup-node (version from `web/.nvmrc`, npm cache) → `npm ci` → `npm run lint` → `npm run typecheck` → `npm test` (Vitest) → `npm run build` → OpenAPI drift check | ✅ |
 | `e2e` | ubuntu-latest, Azurite service container | setup .NET + Node → build API + web → `npx playwright install --with-deps chromium webkit` → `npm run test:e2e` → upload Playwright report on failure | ✅ |
-| `apphost` | ubuntu-latest | `dotnet build aspire/Tsk.Site.AppHost` + `aspire publish --apphost aspire/Tsk.Site.AppHost -o <dir> --non-interactive` with dummy `Parameters__registry_name` and `Parameters__registry_resource_group` to catch IaC breakage (needs no Azure login) | ✅ |
+| `apphost` | ubuntu-latest | setup-dotnet → install the Aspire CLI (`ASPIRE_VERSION` in the workflow, bumped together with the `Aspire.*` packages) → `dotnet build aspire/Tsk.Site.AppHost -warnaserror` + `aspire publish --apphost aspire/Tsk.Site.AppHost -o <dir> --non-interactive` with dummy `Parameters__registry_name` and `Parameters__registry_resource_group` to catch IaC breakage (needs no Azure login) | ✅ |
 | `openapi-drift` | (part of `web`) | setup-dotnet → build the API, which writes the OpenAPI 3.1 document → `npm run generate:api` → fail if `web/src/api` changes | ✅ |
 
 Also: `concurrency: pr-${{ github.ref }}` with `cancel-in-progress: true`; Dependabot for NuGet, npm and GitHub Actions (weekly, grouped); CodeQL (free, because the repo is public – ⚠️ support for this repo's SHA-256 object format is unverified; checked in issue 3).
