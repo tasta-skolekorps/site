@@ -36,7 +36,6 @@ if (builder.ExecutionContext.IsRunMode)
 }
 else
 {
-    builder.AddViteApp("web", "../../web"); // Deliberate breakage, reverted in the next commit.
     // Azure resources are declared only when publishing, so running locally needs no Azure settings.
     var registryName = builder.AddParameter("registry-name");
     var registryResourceGroup = builder.AddParameter("registry-resource-group");
