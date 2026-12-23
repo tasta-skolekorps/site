@@ -20,6 +20,14 @@ updates:
       npm:
         patterns: ["*"]
 
+  - package-ecosystem: npm
+    directory: /.github/swa-cli
+    schedule:
+      interval: weekly
+    groups:
+      swa-cli:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -241,7 +241,7 @@ flowchart LR
 
 Notes:
 
-- Aspire has **no first-party Static Web Apps resource** (checked `microsoft/aspire` source on 2026-12-16). Plan: provision the SWA resource from the AppHost with `AddAzureInfrastructure(...)` using `Azure.Provisioning.AppService.StaticSite` (type exists in the SDK), and upload the `web/dist` build in the deploy workflow with `Azure/static-web-apps-deploy` (or SWA CLI). ⚠️ Unverified end-to-end – spike issue S2.
+- Aspire has **no first-party Static Web Apps resource** (checked `microsoft/aspire` source on 2026-12-16). Plan: provision the SWA resource from the AppHost with `AddAzureInfrastructure(...)` using `Azure.Provisioning.AppService.StaticSite` (type exists in the SDK), and upload the `web/dist` build in the deploy workflow with the SWA CLI ([ADR-0009](adr/0009-iac-aspire.md), [deploy.md](deploy.md)).
 - Container App: 0.25 vCPU / 0.5 GiB, `minReplicas = 1` (always on – no cold starts, Leif), `maxReplicas = 1` (single replica keeps in-memory rate limiting and tile cache simple).
 - Aspire dashboard disabled in Azure (`WithDashboard(false)`) to keep cost down.
 - Custom domain on ACA uses the **free managed certificate** (needs a CNAME directly to the app FQDN; app must be reachable during issuance/renewal – verified on Learn). SWA Free gives free TLS on custom domains.

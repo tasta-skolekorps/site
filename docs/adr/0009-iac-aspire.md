@@ -19,7 +19,7 @@ User requirement: Aspire for IaC, both local and deployment. The sibling repos u
 
 ## Spike S2: Static Web Apps from Aspire (#34, 2026-12-23)
 
-Passed from a local machine with Aspire 17.0.2 and `Azure.Provisioning.AppService` 1.3.1. No fallback is needed. Deployment from GitHub Actions is proven in #5.
+Passed from a local machine with Aspire 17.0.2 and `Azure.Provisioning.AppService` 1.3.1. No fallback is needed. The deploy from GitHub Actions is set up in #5 ([deploy.md](../deploy.md)).
 
 ```csharp
 // Publish mode only.

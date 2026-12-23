@@ -10,6 +10,7 @@ Planning and architecture documents for `tasta-skolekorps/site`, the general web
 | [architecture.md](architecture.md) | Tech stack, repo layout, backend and frontend conventions, auth, storage, hosting topology, local dev |
 | [testing.md](testing.md) | Test strategy: WebApplicationFactory integration tests, Playwright E2E, local and CI runs |
 | [workflow.md](workflow.md) | GitHub Actions (PR checks, deploy), issue-driven development, proposed initial backlog |
+| [deploy.md](deploy.md) | Azure setup, environment values, rollback, password rotation, export and restore, moving subscription |
 | [adr/](adr/README.md) | Architecture Decision Records – one per significant decision |
 
 ## Conventions for these docs

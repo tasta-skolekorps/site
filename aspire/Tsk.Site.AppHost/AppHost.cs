@@ -2,6 +2,7 @@ using System.Globalization;
 using Aspire.Hosting.Azure;
 using Azure.Provisioning;
 using Azure.Provisioning.AppContainers;
+using Azure.Provisioning.AppService;
 using Azure.Provisioning.Storage;
 
 var builder = DistributedApplication.CreateBuilder(args);
@@ -69,6 +70,20 @@ else
     builder.AddAzureContainerAppEnvironment("env")
         .WithAzureContainerRegistry(registry)
         .WithDashboard(false);
+
+    // Static Web Apps is not offered in the site's region, so it has a location of its own.
+    var swaLocation = builder.AddParameter("swa-location");
+    builder.AddAzureInfrastructure("swa", infrastructure =>
+    {
+        var site = new StaticSite("site")
+        {
+            Location = swaLocation.AsProvisioningParameter(infrastructure),
+            Sku = new AppServiceSkuDescription { Name = "Free", Tier = "Free" },
+            // At least one property must be set, or the Bicep has no `properties` block and Azure rejects it.
+            AllowConfigFileUpdates = true,
+        };
+        infrastructure.Add(site);
+    });
 
 #pragma warning disable ASPIREPIPELINES003 // Image name and tag APIs are experimental in Aspire 17.0.2.
     api.WithRemoteImageName("tsk-site-api")

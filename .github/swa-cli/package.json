@@ -1,0 +1,8 @@
+{
+  "name": "tsk-site-swa-cli",
+  "private": true,
+  "description": "The Static Web Apps CLI used by the Deploy workflow, locked because it runs next to the deployment token.",
+  "dependencies": {
+    "@azure/static-web-apps-cli": "2.1.0"
+  }
+}
