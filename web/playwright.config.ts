@@ -2,16 +2,15 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
-const https = !!process.env.E2E_HTTPS;
-const scheme = https ? 'https' : 'http';
-const apiUrl = `${scheme}://localhost:5199`;
-const webUrl = `${scheme}://localhost:4173`;
+// HTTPS because WebKit does not keep a Secure __Host- cookie over http://localhost.
+const apiUrl = 'https://localhost:5199';
+const webUrl = 'https://localhost:4173';
 const cert = fileURLToPath(new URL('.certs/dev.pem', import.meta.url));
 const key = fileURLToPath(new URL('.certs/dev.key', import.meta.url));
+mkdirSync(new URL('.certs', import.meta.url), { recursive: true });
 const azurite = 'mcr.microsoft.com/azure-storage/azurite:3.38.0';
 
 process.env.E2E_API_URL = apiUrl;
-if (https) mkdirSync(new URL('.certs', import.meta.url), { recursive: true });
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -24,7 +23,7 @@ export default defineConfig({
   ],
   use: {
     baseURL: webUrl,
-    ignoreHTTPSErrors: https,
+    ignoreHTTPSErrors: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -48,42 +47,36 @@ export default defineConfig({
     {
       name: 'API',
       command: [
-        ...(https
-          ? [
-              `dotnet dev-certs https --export-path "${cert}" --format PEM --no-password`,
-            ]
-          : []),
+        `dotnet dev-certs https --export-path "${cert}" --format PEM --no-password`,
         'dotnet run --project ../api/src/Tsk.Site.Api --no-launch-profile',
       ].join(' && '),
       url: `${apiUrl}/health`,
-      ignoreHTTPSErrors: https,
+      ignoreHTTPSErrors: true,
       stdout: 'pipe' as const,
       timeout: 180_000,
       env: {
         ASPNETCORE_ENVIRONMENT: 'Testing',
         ASPNETCORE_URLS: apiUrl,
+        Kestrel__Certificates__Default__Path: cert,
+        Kestrel__Certificates__Default__KeyPath: key,
+        ConnectionStrings__tables: 'UseDevelopmentStorage=true',
+        ConnectionStrings__blobs: 'UseDevelopmentStorage=true',
         Frontend__Origins: webUrl,
         // Leave no build servers behind.
         MSBUILDDISABLENODEREUSE: '1',
         UseSharedCompilation: 'false',
-        ...(https
-          ? {
-              Kestrel__Certificates__Default__Path: cert,
-              Kestrel__Certificates__Default__KeyPath: key,
-            }
-          : {}),
       },
     },
     {
       name: 'Web',
       command: 'npm run build && npm run preview -- --port 4173 --strictPort',
       url: webUrl,
-      ignoreHTTPSErrors: https,
+      ignoreHTTPSErrors: true,
       timeout: 120_000,
       env: {
         VITE_API_BASE_URL: apiUrl,
-        API_HTTP: apiUrl, // Preview proxies /api too, for the same-origin comparison.
-        ...(https ? { E2E_TLS_CERT: cert, E2E_TLS_KEY: key } : {}),
+        E2E_TLS_CERT: cert,
+        E2E_TLS_KEY: key,
       },
     },
   ],

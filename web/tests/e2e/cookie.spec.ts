@@ -22,38 +22,27 @@ async function me(page: Page, base: string): Promise<boolean> {
   }, base);
 }
 
-const variants = [
-  { name: 'cross-origin (CORS)', base: apiUrl },
-  { name: 'same-origin (preview proxy)', base: '' },
-];
+test('cookie cross-origin', async ({ page, context, browser }, testInfo) => {
+  await page.goto('/');
+  await login(page, apiUrl);
+  const sent = await me(page, apiUrl);
+  const stored = (await context.cookies()).map((c) => c.name);
 
-for (const { name, base } of variants) {
-  test(`cookie ${name}`, async ({ page, context, browser }, testInfo) => {
-    test.skip(
-      base === '' && !!process.env.E2E_HTTPS,
-      'the proxy rejects the dev certificate',
-    );
-    await page.goto('/');
-    await login(page, base);
-    const sent = await me(page, base);
-    const stored = (await context.cookies()).map((c) => c.name);
-
-    const restored = await browser.newContext({
-      ...testInfo.project.use,
-      storageState: await context.storageState(),
-    });
-    const second = await restored.newPage();
-    await second.goto('/');
-    const sentAfterRestore = await me(second, base);
-    await restored.close();
-
-    console.log(
-      `COOKIE ${testInfo.project.name} ${name}: stored=${stored} sent=${sent} afterStorageState=${sentAfterRestore}`,
-    );
-    expect(sent).toBe(true);
-    expect(sentAfterRestore).toBe(true);
+  const restored = await browser.newContext({
+    ...testInfo.project.use,
+    storageState: await context.storageState(),
   });
-}
+  const second = await restored.newPage();
+  await second.goto('/');
+  const sentAfterRestore = await me(second, apiUrl);
+  await restored.close();
+
+  console.log(
+    `COOKIE ${testInfo.project.name}: stored=${stored} sent=${sent} afterStorageState=${sentAfterRestore}`,
+  );
+  expect(sent).toBe(true);
+  expect(sentAfterRestore).toBe(true);
+});
 
 test('cookie in the request fixture', async ({ request }, testInfo) => {
   await request.post(`${apiUrl}/api/spike/login`);

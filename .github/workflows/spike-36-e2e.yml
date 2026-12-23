@@ -44,13 +44,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
-      - name: Cookie over HTTP (report only)
-        continue-on-error: true
-        run: npx playwright test --output=test-results-http
-      - name: E2E over HTTPS
+      - name: E2E
         run: npm run test:e2e
-        env:
-          E2E_HTTPS: 1
       - name: No processes left
         if: ${{ !cancelled() }}
         run: |
@@ -62,7 +57,6 @@ jobs:
         continue-on-error: true
         run: npm run test:e2e -- -g "page loads"
         env:
-          E2E_HTTPS: 1
           SPIKE_FAIL: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -91,6 +85,10 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
+      - name: Trust the development certificate (the AppHost health checks require it)
+        run: |
+          dotnet dev-certs https --trust || true
+          echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
       - run: npx playwright test -c playwright.aspire.config.ts
       - name: Processes and containers left
         if: ${{ !cancelled() }}
