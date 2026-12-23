@@ -78,11 +78,26 @@ Every change starts as a GitHub issue; every PR closes (or references) an issue.
 
 ### Branches, commits, PRs
 
-- Branch: `<type>/<issue-number>-<short-slug>`, e.g. `feature/23-member-login`, `fix/41-swap-accept-409`, `spike/7-swa-provisioning`.
+- Branch: `squad/{issue-number}-{slug}`, e.g. `squad/23-member-login`, `squad/41-swap-accept-409`, `squad/7-swa-provisioning`. The issue type is shown by its `type:*` label, not the branch name.
 - Commits: English, imperative ("Add member login endpoint"). Conventional Commits prefixes optional.
 - PR title: same as the issue title; PR body starts with **`Closes #N`** (or `Refs #N` for partial work) so the issue is linked and auto-closed on merge.
+- Always write the PR body with the `pr` skill ([Agent skills](#agent-skills-apm)): the `Closes #N`/`Refs #N` line stays first, followed by the skill's Summary, Evidence (screenshots, tests added) and Merge Danger sections, then the template's checklist.
 - PR template (Phase 0): Summary, `Closes #`, screenshots for UI, test evidence (which tests added), checklist (docs updated, no secrets, Norwegian UI texts reviewed, privacy rules respected).
 - Squash merge → deploy. Small PRs (one issue each). No direct pushes to `main`, including docs.
+
+### Agent skills (APM)
+
+[APM](https://microsoft.github.io/apm/) (Agent Package Manager) manages the third-party agent skills declared in `apm.yml`: `pr`, `grill-me` and `grilling` (required by `grill-me`) from [mattpocock/skills](https://github.com/mattpocock/skills). `apm.lock.yaml` and the deployed files in `.agents/skills/` are committed, so the skills work on a fresh clone without APM. Do not edit the deployed files by hand. The skills in `.github/skills/` and `.squad/skills/` are Squad's, not APM's.
+
+| Task | How |
+|------|-----|
+| Use | `/grill-me <plan or idea>` to be interviewed about a plan before building it; `/pr` (or ask Copilot to "use the pr skill") to write a PR body |
+| Restore | `apm install --frozen` |
+| Verify | `apm install --frozen`, then `apm audit --ci` (the audit needs the downloaded packages in `apm_modules/`) |
+| Update | `apm outdated`, change `ref` in `apm.yml` to the new tag, then `apm install` |
+| Add a skill | `apm install mattpocock/skills#<current ref> --skill <name>` (keeps the existing ones) |
+
+After an update or addition, review the diff in `.agents/skills/` and commit it together with `apm.yml` and `apm.lock.yaml`.
 
 ## 4. Definition of done
 

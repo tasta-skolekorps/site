@@ -1,0 +1,20 @@
+name: tsk-site
+version: 0.1.0
+description: Website for Tasta Skolekorps (TSK 2027)
+author: Tasta Skolekorps
+# Which agent platforms to deploy to.
+# Resolution order: --target flag > this field > auto-detect from filesystem.
+# Accepted values: agent-skills, antigravity, claude, codex, copilot, cursor, gemini, grok-build, hermes, kiro, opencode, vscode, windsurf
+targets:
+  - copilot
+dependencies:
+  apm:
+    - git: mattpocock/skills
+      ref: v1.3.2
+      skills:
+        - grill-me
+        - grilling
+        - pr
+  mcp: []
+includes: auto
+scripts: {}

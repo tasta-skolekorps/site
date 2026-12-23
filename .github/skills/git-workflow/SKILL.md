@@ -1,10 +1,12 @@
 ---
 name: "git-workflow"
-description: "Squad branching model: dev-first workflow with insiders preview channel"
+description: "Git workflow for this repo: branch from main, PR to main (no dev branch). Defers to .squad/skills/git-workflow/SKILL.md"
 domain: "version-control"
 confidence: "high"
 source: "team-decision"
 ---
+
+> **STOP: project override.** This repo has no `dev`, `preview` or `insiders` branch. Branch from `main` and open PRs against `main`. Read and follow `.squad/skills/git-workflow/SKILL.md` instead of everything below, which describes Squad's own repository.
 
 ## Context
 

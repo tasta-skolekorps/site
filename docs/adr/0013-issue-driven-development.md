@@ -10,7 +10,7 @@ User requirement: use issues to specify features and link them to PRs. The repo 
 
 - Every feature, bug and spike is a GitHub issue created from a template (feature/bug/spike/epic) with acceptance criteria and required tests.
 - Epics per roadmap phase with GitHub sub-issues; milestones = phases.
-- Branch `<type>/<issue>-<slug>`; PR body contains `Closes #N`; one issue per PR; squash merge.
+- Branch `squad/{issue-number}-{slug}`; PR body contains `Closes #N`; one issue per PR; squash merge.
 - Reuse existing labels; add `area:*` and `feature:*` labels ([workflow.md §3](../workflow.md#3-issue-driven-development)).
 - Initial backlog in [workflow.md §5](../workflow.md#5-proposed-initial-backlog) – created only after Leif approves the plan.
 
