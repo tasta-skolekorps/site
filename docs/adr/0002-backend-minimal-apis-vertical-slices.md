@@ -8,10 +8,10 @@ User requirements: ASP.NET Core minimal REST APIs, vertical slicing / feature fo
 
 ## Decision
 
-- .NET 10, minimal APIs, one folder per feature under `api/src/Tsk.Site.Api/Features/`, each exposing `AddXxxFeature()` and `MapXxxEndpoints()`.
+- .NET 11 (Leif, 2026-12-23), minimal APIs, one folder per feature under `api/src/Tsk.Site.Api/Features/`, each exposing `AddXxxFeature()` and `MapXxxEndpoints()`.
 - Inside a feature: thin endpoint handlers → services (business rules) → stores (persistence) – all wired by constructor DI against interfaces.
 - Shared technical code in `Infrastructure/`; no shared "business" layer.
-- ProblemDetails with stable error `code`, .NET 10 built-in validation, OpenAPI document as the frontend contract.
+- ProblemDetails with stable error `code`, .NET 11 built-in validation, OpenAPI document as the frontend contract.
 - **One deployable API** (modular monolith), not microservices.
 
 ## Alternatives

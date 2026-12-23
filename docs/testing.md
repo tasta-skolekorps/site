@@ -17,8 +17,8 @@ Decision: [ADR-0011](adr/0011-testing-strategy.md). Principle: test the **contra
 ## 2. WebApplicationFactory integration tests
 
 - A shared `ApiFactory : WebApplicationFactory<Program>` fixture:
-  - sets environment `Testing` and test configuration (Member/Admin test passwords, `Frontend:Origin`),
-  - replaces stores via `ConfigureTestServices` with **in-memory fakes** (`InMemoryPagesStore`, `InMemoryTilsynsvaktStore` …) and `ISpondClient` with a fake,
+  - sets environment `Testing` and test configuration (Member/Admin test passwords, `Frontend:Origins`),
+  - replaces stores via `ConfigureTestServices` with **in-memory fakes** (`InMemoryPagesStore`, `InMemoryTilsynsvaktStore` …) and `ISpondClient` with a fake. The environment name does not choose the store: storage has its own setting, so E2E can use `Testing` with Azurite,
   - replaces `TimeProvider` with `FakeTimeProvider` (`Microsoft.Extensions.TimeProvider.Testing`) for date rules,
   - uses ephemeral Data Protection keys.
 - Helpers: `CreateAnonymousClient()`, `CreateMemberClientAsync()`, `CreateAdminClientAsync()` – log in through the real `/api/auth/login` and keep the cookie (`HandleCookies = true`), so auth is tested the way the browser uses it.
@@ -30,7 +30,7 @@ Decision: [ADR-0011](adr/0011-testing-strategy.md). Principle: test the **contra
   - Azurite contract test: every container's access level is private (`PublicAccessType.None`).
 - **Origins/CSRF:** requests with `Origin` `https://ny.tastaskolekorps.no` or `https://www.tastaskolekorps.no` (per configured `Frontend:Origins`) pass preflight; any other origin (incl. the apex/old site) gets no CORS headers and unsafe methods without `X-Requested-With` → `403`.
 - Program must be visible to tests (`public partial class Program;`).
-- Contract tests: an abstract `XxxStoreContract` test class with two subclasses – in-memory and Azurite (`UseDevelopmentStorage=true` locally / service container in CI, or Aspire's `DistributedApplicationTestingBuilder` to start Azurite). Skipped locally unless Azurite is available (env `TSK_AZURITE=1`), **always run in CI**.
+- Contract tests: an abstract `XxxStoreContract` test class with two subclasses – in-memory and Azurite (a service container in CI; locally the one the Aspire AppHost starts). Skipped locally unless Azurite is available (env `TSK_AZURITE=1`), **always run in CI**.
 
 Run locally:
 
@@ -41,7 +41,7 @@ dotnet test Tsk.Site.slnx
 ## 3. Playwright E2E
 
 - Config in `web/playwright.config.ts`; projects: Chromium (required in CI), WebKit + mobile viewport (Pixel/iPhone emulation) – WebKit matters because Safari is strictest on cookies.
-- **Stack under test:** API (`Testing` environment with Azurite-backed stores and fake Spond) + built frontend (`vite preview`). Two options – pick in spike S4:
+- **Stack under test:** API (`Testing` environment, storage setting pointing at Azurite, fake Spond) + built frontend (`vite preview`). Two options – pick in spike S4:
   1. Playwright `webServer` starts `dotnet run --project api/src/Tsk.Site.Api` and `npm run preview`, with Azurite running as a CI service container; or
   2. A test fixture starts the full **Aspire AppHost** with `Aspire.Hosting.Testing` in a "test" profile and exposes the URLs to Playwright.
   Default: option 1 (simpler, faster in CI).
@@ -66,7 +66,7 @@ npx playwright test --ui              # interactive
 
 ## 4. In CI
 
-See [workflow.md § PR checks](workflow.md#1-pr-checks). Summary: `api` job (build, format, unit + integration + contract tests with Azurite service), `web` job (lint, typecheck, Vitest, build), `e2e` job (Playwright, Chromium + WebKit, with Azurite service). All three are **required status checks** on `main`. Test results are published as JUnit/TRX summaries; Playwright report uploaded as an artifact.
+See [workflow.md § PR checks](workflow.md#1-pr-checks). Summary: `api` job (build, format, unit + integration + contract tests with Azurite service), `web` job (lint, typecheck, Vitest, build), `e2e` job (Playwright, Chromium + WebKit, with Azurite service), `apphost` job (build and publish check of the AppHost). All four are **required status checks** on `main`. Test results are published as JUnit/TRX summaries; Playwright report uploaded as an artifact.
 
 ## 5. Rules
 

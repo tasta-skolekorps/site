@@ -6,13 +6,13 @@ Status: proposed (2026-12-16). Decisions are recorded as ADRs in [adr/](adr/READ
 
 | Concern | Selection | Rationale (ADR) |
 |---------|-----------|-----------------|
-| Backend runtime | **.NET 10** (LTS), C# | Same as tilsynsvakt/flaskeinnsamling; LTS support until Nov 2028 |
+| Backend runtime | **.NET 11**, C# | Decided by Leif 2026-12-23; supported until 2028-11-14, the same date as .NET 10 |
 | Backend API style | **ASP.NET Core minimal APIs** (REST, JSON), feature folders / vertical slices | User requirement; low ceremony; matches sibling repos ([ADR-0002](adr/0002-backend-minimal-apis-vertical-slices.md)) |
 | API docs | Built-in `Microsoft.AspNetCore.OpenApi` document + Scalar UI (dev only) | OpenAPI is the contract for the generated TypeScript client |
-| Validation & errors | .NET 10 minimal API validation (`AddValidation()` + DataAnnotations), RFC 9457 **ProblemDetails** with Norwegian `title`/`detail` and stable `code` | Convention already proven in tilsynsvakt |
+| Validation & errors | .NET 11 minimal API validation (`AddValidation()` + DataAnnotations), RFC 9457 **ProblemDetails** with Norwegian `title`/`detail` and stable `code` | Convention already proven in tilsynsvakt |
 | Frontend | **React + TypeScript**, built with **Vite** | User requirement; Vite is the default React toolchain and has first-class Aspire support (`AddViteApp`) ([ADR-0003](adr/0003-frontend-react-typescript-vite.md)) |
 | Frontend routing / data | React Router; TanStack Query for server state | Standard, small, well-documented |
-| API client | Generated types from the API's OpenAPI doc (`openapi-typescript` + `openapi-fetch`) | Type-safe contract, no hand-written DTOs in TS |
+| API client | Generated types from the API's OpenAPI doc (`openapi-typescript` + `openapi-fetch`) | Type-safe contract, no hand-written DTOs in TS. TypeScript is pinned to **5.x**, which `openapi-typescript` requires |
 | WYSIWYG editor | **TipTap** (MIT core, ProseMirror-based) – ⚠️ to confirm in spike vs Lexical | Headless, React-friendly, outputs HTML; server sanitises with `HtmlSanitizer` |
 | Data store | **Azure Table Storage** (same storage account as blobs) | Cheapest viable store; Azurite emulator in Aspire; access patterns are key-based ([ADR-0004](adr/0004-data-store-azure-table-storage.md)) |
 | File storage | **Azure Blob Storage** (media, page HTML bodies, Data Protection keys) – **all containers private**; stored media is Member/Admin-only, served via API-checked short-lived SAS | User requirement; Leif: only external video is public ([ADR-0005](adr/0005-file-storage-azure-blob.md)) |
@@ -21,8 +21,8 @@ Status: proposed (2026-12-16). Decisions are recorded as ADRs in [adr/](adr/READ
 | SWA ↔ API | **Same-site custom domains** under `tastaskolekorps.no`: pre-launch `ny.` (SWA) + `api.` (ACA); after cutover `www.` + `api.` – plus credentialed CORS | Free plan can't link a Container App backend; old site keeps `www` until cutover ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) |
 | Social media / external video | Official embeds (Facebook Page Plugin, Instagram post embeds, TikTok profile embed – maybe, YouTube) behind **click-to-load** consent; no Meta/TikTok API | ([ADR-0015](adr/0015-social-media-and-external-embeds.md)) |
 | Auth | ASP.NET Core **cookie authentication**; shared Member password, separate Admin password; Public anonymous | User requirement ([ADR-0008](adr/0008-cookie-auth-shared-passwords.md)) |
-| IaC + local orchestration | **Aspire 13.x** AppHost (C#) – local run *and* `aspire deploy` to Azure | User requirement; same as sibling repos ([ADR-0009](adr/0009-iac-aspire.md)) |
-| Container registry | Decided at first deployment (open question 14) – e.g. reuse the siblings' shared ACR via `PublishAsExisting` (*example*) | No extra cost if shared |
+| IaC + local orchestration | **Aspire 17.0** AppHost (C#) – local run *and* `aspire deploy` to Azure | User requirement; version decided by Leif 2026-12-23 ([ADR-0009](adr/0009-iac-aspire.md)) |
+| Container registry | The siblings' shared registry `leifssharedacr` in `rg-common`, referenced as an existing resource | Decided by Leif; no extra cost |
 | Observability | Aspire ServiceDefaults (OpenTelemetry, health checks `/health` `/alive`) → Log Analytics in Azure; Aspire dashboard locally | Free locally, low cost in Azure |
 | Spond | Server-side Spond client (ported from tilsynsvakt `SpondClient`) behind `ISpondClient`, **personal admin account**; reads all, persists a minimal event index; writes only Tilsynsvakt events; scheduled sync as ACA scheduled job or GitHub Action | No official API; risk accepted by Leif ([ADR-0010](adr/0010-spond-integration.md)) |
 | PDF | QuestPDF (existing Rodeark generator), **Community licence** (`QuestPDF.Settings.License = LicenseType.Community`) | Proven in flaskeinnsamling; free for organisations under USD 1 M revenue (plan question 18) |
@@ -64,11 +64,11 @@ site/
 │  │     └─ appsettings*.json
 │  └─ tests/
 │     ├─ Tsk.Site.Api.Tests/          # WebApplicationFactory integration tests (in-memory fakes)
-│     └─ Tsk.Site.Api.ContractTests/  # same store tests against Azurite (Aspire.Hosting.Testing / Testcontainers)
+│     └─ Tsk.Site.Api.ContractTests/  # same store tests against Azurite (service container in CI, Aspire locally)
 ├─ web/                               # ── FRONTEND ──
 │  ├─ package.json, vite.config.ts, tsconfig.json, eslint.config.js
-│  ├─ staticwebapp.config.json        # SPA fallback, headers, cache rules
 │  ├─ public/
+│  │  └─ staticwebapp.config.json     # SPA fallback, headers, cache rules (Vite copies it to dist/)
 │  ├─ src/
 │  │  ├─ main.tsx, App.tsx, routes.tsx
 │  │  ├─ features/                    # vertical slices (see §4)
@@ -188,7 +188,7 @@ The API's managed identity gets *Storage Table Data Contributor* and *Storage Bl
 
 ## 6. Authentication and authorization
 
-- `POST /api/auth/login` `{ password }` → compares against **Member** and **Admin** password hashes from configuration (ACA secrets – Leif provides the passwords as GitHub `production` secrets and the deploy pipeline pushes them into ACA) using constant-time comparison → signs in a cookie principal with role claim `Member` or `Admin` (Admin also gets `Member`). `POST /api/auth/logout`, `GET /api/auth/me` (role or anonymous).
+- `POST /api/auth/login` `{ password }` → compares against the **Member** and **Admin** passwords from configuration (plain text in ACA secrets – Leif provides them as GitHub `production` secrets and the deploy pipeline pushes them into ACA – and hashed in memory at startup) using constant-time comparison → signs in a cookie principal with role claim `Member` or `Admin` (Admin also gets `Member`). `POST /api/auth/logout`, `GET /api/auth/me` (role or anonymous).
 - Policies: `Member` (role Member or Admin), `Admin` (role Admin). Public endpoints have no policy.
 - Cookie: name `__Host-tsk_auth`, **HttpOnly, Secure, SameSite=Lax, Path=/, host-only on `api.tastaskolekorps.no`** (no `Domain` attribute – the `__Host-` prefix enforces this), sliding expiration (Member 30 days, Admin 12 hours – proposal). The SPA never reads the cookie; it asks `GET /api/auth/me`.
 - Return `401/403` (not redirects) for API calls (`Events.OnRedirectToLogin` overridden).
@@ -207,15 +207,15 @@ flowchart LR
     subgraph Users
       B[Browser<br/>public / member / admin]
     end
-    subgraph Azure["Azure subscription (decided at first deployment)"]
+    subgraph Azure["Azure (Visual Studio subscription)"]
       SWA["Static Web Apps (Free)<br/>ny.tastaskolekorps.no → www. after cutover<br/>React SPA"]
       subgraph ACAEnv["Container Apps environment (Consumption)"]
-        API["Container App: api<br/>api.tastaskolekorps.no<br/>.NET 10 minimal API<br/>min 1 / max 1 replica (always on)"]
+        API["Container App: api<br/>api.tastaskolekorps.no<br/>.NET 11 minimal API<br/>min 1 / max 1 replica (always on)"]
         JOB["Container Apps Job: spond-sync<br/>(scheduled, optional)"]
       end
       ST[("Storage account<br/>Tables + Blobs")]
       LA[(Log Analytics)]
-      ACR[("Container registry<br/>(e.g. shared sibling ACR)")]
+      ACR[("Container registry<br/>(shared with sibling apps)")]
     end
     SPOND["Spond (unofficial API)"]
     GH["GitHub Actions"]
@@ -244,7 +244,9 @@ Notes:
 - Container App: 0.25 vCPU / 0.5 GiB, `minReplicas = 1` (always on – no cold starts, Leif), `maxReplicas = 1` (single replica keeps in-memory rate limiting and tile cache simple).
 - Aspire dashboard disabled in Azure (`WithDashboard(false)`) to keep cost down.
 - Custom domain on ACA uses the **free managed certificate** (needs a CNAME directly to the app FQDN; app must be reachable during issuance/renewal – verified on Learn). SWA Free gives free TLS on custom domains.
-- Subscription, region, resource group and registry are **not fixed in the docs** – Leif decides them at first deployment (plan open question 14; issue 5 starts by asking). Any names shown are examples.
+- **Placement (decided by Leif 2026-12-23, plan question 14):** a Visual Studio subscription with a monthly credit, the site's own resource group, and the shared registry `leifssharedacr` in `rg-common`. All regional resources go in the same region as the shared registry, expected Norway East, confirmed in #34. They are deployment parameters, not hardcoded in the AppHost.
+- **Static Web Apps** is a global service. Its location only places managed Functions, which we do not use: the site's region if #34 shows that it is accepted, otherwise West Europe.
+- **Limits of the subscription:** its terms cover development and testing, not production. There is no uptime guarantee, and everything stops for the rest of the billing period if the credit runs out. See [ADR-0006](adr/0006-hosting-aca-and-swa.md#consequences).
 
 ### 7.1 Domains, pre-launch and cutover
 
@@ -261,7 +263,7 @@ Cutover steps (issue C1): lower TTLs → add `www` (+ apex) custom domain in SWA
 
 ## 8. Local development with Aspire
 
-Prerequisites: .NET 10 SDK, Aspire CLI, Docker (or Podman), Node.js LTS.
+Prerequisites: .NET 11 SDK, Aspire CLI, Docker (or Podman), Node.js LTS.
 
 ```text
 aspire run            # or: dotnet run --project aspire/Tsk.Site.AppHost
