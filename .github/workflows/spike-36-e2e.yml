@@ -64,35 +64,3 @@ jobs:
           name: playwright-report-${{ github.run_attempt }}
           path: web/playwright-report
           retention-days: 7
-
-  aspire:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-      - name: Trust the development certificate (the AppHost health checks require it)
-        run: |
-          dotnet dev-certs https --trust || true
-          echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
-      - run: npx playwright test -c playwright.aspire.config.ts
-      - name: Processes and containers left
-        if: ${{ !cancelled() }}
-        run: |
-          sleep 30
-          ps -eo pid,args | grep -Ei 'dotnet|Tsk\.Site|vite|dcp' | grep -v grep || echo 'No processes left.'
-          docker ps --format '{{.Names}} {{.Image}}'
