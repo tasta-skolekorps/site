@@ -41,12 +41,13 @@ dotnet test Tsk.Site.slnx
 ## 3. Playwright E2E
 
 - Config in `web/playwright.config.ts`; projects: Chromium (required in CI), WebKit + mobile viewport (Pixel/iPhone emulation) – WebKit matters because Safari is strictest on cookies.
-- **Stack under test:** API (`Testing` environment, storage setting pointing at Azurite, fake Spond) + built frontend (`vite preview`). Two options – pick in spike S4:
-  1. Playwright `webServer` starts `dotnet run --project api/src/Tsk.Site.Api` and `npm run preview`, with Azurite running as a CI service container; or
-  2. A test fixture starts the full **Aspire AppHost** with `Aspire.Hosting.Testing` in a "test" profile and exposes the URLs to Playwright.
-  Default: option 1 (simpler, faster in CI).
+- **Stack under test:** Playwright `webServer` starts the API (`dotnet run`, `Testing` environment, storage setting pointing at Azurite, fake Spond) and the built frontend (`vite preview`). Chosen over `Aspire.Hosting.Testing` in spike S4 ([#36](https://github.com/tasta-skolekorps/site/issues/36)).
+  - **HTTPS**, with the .NET development certificate exported to PEM (`dotnet dev-certs https --export-path … --format PEM --no-password`, into the git-ignored `web/.certs/`) for both Kestrel and `vite preview`. The certificate does not have to be trusted: Playwright sets `ignoreHTTPSErrors`. Plain HTTP does not work: WebKit does not send back a `Secure` `__Host-` cookie set over `http://localhost` (Chromium does). Never relax the production cookie settings for tests.
+  - **Two origins**, frontend `https://localhost:4173` and API `https://localhost:5199`, with `VITE_API_BASE_URL` and `Frontend:Origins` set to match. E2E then uses real CORS, as in production ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)), not the dev proxy.
+  - **Azurite:** a service container in CI. Locally (`CI` unset) Playwright starts the same image with `docker run`, or reuses one already listening on the default ports. Docker must be running. A small reporter removes the container afterwards, also when startup fails.
+  - **API logs** are piped to the Playwright output (`stdout: 'pipe'`), so they are in the CI job log.
 - Test data: seeded through admin API calls in `globalSetup` (no direct storage access), each spec uses unique names to stay independent.
-- Auth: a `setup` project logs in as Member and Admin once and saves `storageState` files reused by specs.
+- Auth: a `setup` project logs in as Member and Admin once and saves `storageState` files reused by specs. The `request` fixture sends `Secure` cookies even where the browser would not, so cookie behaviour is only proven by a test that goes through a page.
 - Page objects per feature in `web/tests/e2e/pages/`.
 - Initial journeys:
   - Public: front page loads, navigate to an info page, social embeds show the click-to-load placeholder and **no request goes to Meta/TikTok/YouTube before the click** (assert via `page.on('request')`), public video album shows only external-video placeholders.
