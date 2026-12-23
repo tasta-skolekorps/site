@@ -60,17 +60,26 @@ Every change starts as a GitHub issue; every PR closes (or references) an issue.
 
 ### Issue types (templates to be added in Phase 0 under `.github/ISSUE_TEMPLATE/`)
 
-| Template | Label | Sections |
-|----------|-------|----------|
-| Feature | `type:feature` | User story ("Som medlem vil jeg … slik at …"), role(s), acceptance criteria (checkboxes, Given/When/Then), API endpoints affected, UI screens, tests required (integration/E2E), privacy notes, out of scope |
-| Bug | `type:bug` | Steps to reproduce, expected, actual, role, browser/device, screenshot |
-| Spike | `type:spike` | Question to answer, time box, deliverable (ADR update / doc), decision needed from |
-| Epic | `type:epic` | Goal, sub-issues checklist (GitHub sub-issues), exit criteria |
-| Chore/Docs | `type:chore` / `type:docs` | What and why |
+| Template | Type | Label | Sections |
+|----------|------|-------|----------|
+| Feature | `Feature` | `type:feature` | User story ("Som medlem vil jeg … slik at …"), role(s), acceptance criteria (checkboxes, Given/When/Then), API endpoints affected, UI screens, tests required (integration/E2E), privacy notes, out of scope |
+| Bug | `Bug` | `type:bug` | Steps to reproduce, expected, actual, role, browser/device, screenshot |
+| Spike | `Spike` | `type:spike` | Question to answer, time box, deliverable (ADR update / doc), decision needed from |
+| Epic | `Epic` | `type:epic` | Goal, sub-issues checklist (GitHub sub-issues), exit criteria |
+| Chore/Docs | `Chore` / `Docs` | `type:chore` / `type:docs` | What and why |
+
+Every issue gets **both** GitHub's **Type** field and exactly one `type:*` label. They must match, as in the table. GitHub's built-in `Task` type is not used.
+
+```bash
+gh issue create --title "<title>" --body-file <file> --type Feature --label "type:feature"
+gh issue edit 23 --type Chore --add-label "type:chore"   # existing issue; remove any other type:* label
+```
+
+Templates must set both too: `type:` and `labels:` as top-level keys in issue forms, or in the front matter of Markdown templates ([GitHub docs](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository)).
 
 ### Labels (reuse existing ones in the repo)
 
-- Type: `type:feature`, `type:bug`, `type:spike`, `type:chore`, `type:docs`, `type:epic`.
+- Type (exactly one, in addition to the Type field): `type:feature`, `type:bug`, `type:spike`, `type:chore`, `type:docs`, `type:epic`.
 - Priority: `priority:p0` (blocking), `priority:p1` (now), `priority:p2` (next).
 - Decision: `go:yes`, `go:no`, `go:needs-research`.
 - Area/feature labels (created with the backlog): `area:api`, `area:web`, `area:infra`, `area:ci`, `feature:pages`, `feature:media`, `feature:tilsynsvakt`, `feature:flaskeinnsamling`, `feature:spond`, `feature:social`, `feature:auth`.
@@ -78,7 +87,7 @@ Every change starts as a GitHub issue; every PR closes (or references) an issue.
 
 ### Branches, commits, PRs
 
-- Branch: `squad/{issue-number}-{slug}`, e.g. `squad/23-member-login`, `squad/41-swap-accept-409`, `squad/7-swa-provisioning`. The issue type is shown by its `type:*` label, not the branch name.
+- Branch: `squad/{issue-number}-{slug}`, e.g. `squad/23-member-login`, `squad/41-swap-accept-409`, `squad/7-swa-provisioning`. The issue type is shown by its Type field and `type:*` label, not the branch name.
 - Commits: English, imperative ("Add member login endpoint"). Conventional Commits prefixes optional.
 - PR title: same as the issue title; PR body starts with **`Closes #N`** (or `Refs #N` for partial work) so the issue is linked and auto-closed on merge.
 - Always write the PR body with the `pr` skill ([Agent skills](#agent-skills-apm)): the `Closes #N`/`Refs #N` line stays first, followed by the skill's Summary, Evidence (screenshots, tests added) and Merge Danger sections, then the template's checklist.

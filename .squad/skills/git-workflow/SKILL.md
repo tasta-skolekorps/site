@@ -15,7 +15,8 @@ Project override of Squad's bundled `git-workflow` skill. `docs/workflow.md` is 
 - `main` is the only long-lived branch. There is no `dev`, `preview` or `insiders` branch.
 - All changes, code and docs, go via PR to `main`. Never push directly to `main`.
 - Every change starts as a GitHub issue. Keep PRs small, one issue each.
-- Branch name: `squad/{issue-number}-{slug}`, e.g. `squad/23-member-login`, `squad/41-swap-accept-409`, `squad/7-swa-provisioning`. The issue type is shown by its `type:*` label, not the branch name.
+- Every issue gets both GitHub's Type field (`--type`) and exactly one `type:*` label. See the mapping in [docs/workflow.md §3](../../../docs/workflow.md#3-issue-driven-development).
+- Branch name: `squad/{issue-number}-{slug}`, e.g. `squad/23-member-login`, `squad/41-swap-accept-409`, `squad/7-swa-provisioning`. The issue type is shown by its Type field and `type:*` label, not the branch name.
 - Commits: English, imperative ("Add member login endpoint"). Conventional Commits prefixes are optional.
 - PR title: same as the issue title.
 - PR body: use the `pr` skill. Start with `Closes #N` (or `Refs #N` for partial work), then Summary / Evidence / Merge Danger.
