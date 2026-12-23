@@ -56,7 +56,7 @@ jobs:
         shell: pwsh
         run: |
           $rows = foreach ($file in Get-ChildItem TestResults -Filter *.trx -ErrorAction Ignore) {
-            [xml]$trx = Get-Content $file -Raw
+            [xml]$trx = Get-Content -LiteralPath $file.FullName -Raw
             $count = $trx.TestRun.ResultSummary.Counters
             if ([int]$count.total -eq 0) { continue }
             $assembly = Split-Path @($trx.TestRun.TestDefinitions.UnitTest)[0].storage -Leaf
