@@ -23,4 +23,4 @@ User requirements: GitHub Actions, PR checks that run tests, production only, de
 ## Consequences
 
 - Every merge goes live → PR checks and smoke tests are the safety net; rollback = revert PR (new deploy) or activate previous ACA revision.
-- Private repo ⇒ Actions minutes usage should be monitored.
+- The repo is public, so standard GitHub-hosted runners are free. Its workflow logs are public too: secrets and Azure IDs must be masked.

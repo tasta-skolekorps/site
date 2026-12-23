@@ -8,10 +8,10 @@ User requirement: Aspire for IaC, both local and deployment. The sibling repos u
 
 ## Decision
 
-- C# AppHost `aspire/Tsk.Site.AppHost` (Aspire 13.x, pinned) is the single source of truth for local topology and Azure resources:
-  - `AddAzureContainerAppEnvironment("env").WithAzureContainerRegistry(acr).WithDashboard(false)`; `acr = AddAzureContainerRegistry("acr")`, optionally `.PublishAsExisting(<registry>, <resource group>)` with names from deployment parameters – e.g. the siblings' shared `leifssharedacr` in `rg-common` (**example only**; subscription, region, resource group and registry are decided at first deployment – plan open question 14).
+- C# AppHost `aspire/Tsk.Site.AppHost` (Aspire 17.0, pinned) is the single source of truth for local topology and Azure resources:
+  - `AddAzureContainerAppEnvironment("env").WithAzureContainerRegistry(acr).WithDashboard(false)`; `acr = AddAzureContainerRegistry("acr").PublishAsExisting(<registry>, <resource group>)`, with names from deployment parameters: the siblings' shared `leifssharedacr` in `rg-common` (decided by Leif 2026-12-23). Aspire creates no registry. Subscription and region: [ADR-0006](0006-hosting-aca-and-swa.md).
   - `AddAzureStorage("storage")` (Standard LRS) `.RunAsEmulator(…WithDataVolume())` → `AddTables("tables")`, `AddBlobs("blobs")`.
-  - `AddProject<Projects.Tsk_Site_Api>("api")` with references, role assignments, secret parameters (`member-password`, `admin-password`, `spond-*`), `PublishAsAzureContainerApp` (scale 0–1, 0.25 vCPU), unique image tag in repository `tsk-site-api`.
+  - `AddDotnetProject("api", …)` (`AddProject<T>` is obsolete in Aspire 17) with references, role assignments, secret parameters (`member-password`, `admin-password`, `spond-*`), `PublishAsAzureContainerApp` (min 1 / max 1 replica, 0.25 vCPU), unique image tag in repository `tsk-site-api`.
   - `AddViteApp("web", "../../web")` for local dev.
   - SWA provisioned via `AddAzureInfrastructure` + `Azure.Provisioning.AppService.StaticSite` (no first-party Aspire SWA resource exists – checked Aspire source 2026-12-16). ⚠️ Spike S2.
   - Spond sync as `PublishAsScheduledAzureContainerAppJob(cron)` (API exists in `Aspire.Hosting.Azure.AppContainers` – verified in source) **or** GitHub Actions schedule (see ADR-0010).
@@ -25,5 +25,5 @@ User requirement: Aspire for IaC, both local and deployment. The sibling repos u
 ## Consequences
 
 - Aspire versions must be upgraded together (CLI in workflow + packages); Dependabot groups them.
-- Some experimental APIs (`WithImagePushOptions`, `ASPIREPIPELINES003`) are used by the sibling repos – pin versions and suppress warnings deliberately.
+- The image name and tag APIs (`WithRemoteImageName`, `WithRemoteImageTag`) are still experimental in Aspire 17.0 (`ASPIREPIPELINES003`) – pin versions and suppress that warning deliberately.
 - Custom domains/certificates may need one-time manual setup or extra provisioning code (spike S1/S2).

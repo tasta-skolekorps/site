@@ -14,7 +14,7 @@ Workflow `.github/workflows/pr.yml` (to be written in Phase 0), trigger: `pull_r
 | `apphost` | ubuntu-latest | `dotnet build aspire/Tsk.Site.AppHost` + `aspire publish` dry-run to catch IaC breakage (⚠️ verify the exact CLI command for a no-deploy publish) | ✅ |
 | `openapi-drift` | (part of `web`) | regenerate TS client from the API's OpenAPI doc and fail if `web/src/api` changes | ✅ |
 
-Also: `concurrency: pr-${{ github.ref }}` with `cancel-in-progress: true`; Dependabot for NuGet, npm and GitHub Actions (weekly, grouped); CodeQL (free for public repos only – ⚠️ the repo is private, so CodeQL requires GitHub Advanced Security; skip unless available).
+Also: `concurrency: pr-${{ github.ref }}` with `cancel-in-progress: true`; Dependabot for NuGet, npm and GitHub Actions (weekly, grouped); CodeQL (free, because the repo is public – ⚠️ support for this repo's SHA-256 object format is unverified; checked in issue 3).
 
 ### Branch protection on `main` (ruleset – created by Leif)
 
@@ -29,30 +29,33 @@ Also: `concurrency: pr-${{ github.ref }}` with `cancel-in-progress: true`; Depen
 Workflow `.github/workflows/deploy.yml`, trigger: `push` to `main` + `workflow_dispatch`. Environment **`production`** (deployment branch policy: `main` only). `concurrency: deploy-production` (no cancel).
 
 1. Re-run fast tests (`dotnet test`, `npm run test`) – guards against merge skew.
-2. `azure/login` with **OIDC** (federated credential for `repo:tasta-skolekorps/site:environment:production`), no client secrets.
-3. `aspire deploy` (Aspire CLI, pinned `ASPIRE_VERSION`) – provisions/updates ACA environment, Container App, Storage, role assignments, SWA resource; builds and pushes the API image to the chosen container registry (e.g. the siblings' shared ACR – *example*) under repository `tsk-site-api` with a unique tag. Secrets (`MEMBER_PASSWORD`, `ADMIN_PASSWORD`, `SPOND_*`) are passed as Aspire parameters and land as **ACA secrets**.
-4. Build `web` with `VITE_API_BASE_URL=https://api.tastaskolekorps.no` and upload `web/dist` to SWA (`Azure/static-web-apps-deploy@v1` with deployment token fetched via `az staticwebapp secrets list`, or SWA CLI). ⚠️ Spike S2.
-5. Smoke test: `GET https://api.tastaskolekorps.no/health` and Playwright `@smoke` against production (the frontend origin in use: `ny.` before cutover, `www.` after).
+2. `azure/login` with **OIDC** (federated credential for `repo:tasta-skolekorps@334118641/site@1499733147:environment:production`), no client secrets. Repos created after 2026-07-15 use this ID-based subject ([GitHub docs](https://docs.github.com/en/actions/reference/security/oidc)); the form without IDs is rejected. Before anything is changed, a guard stops the run if the active subscription or tenant is not the expected one.
+3. `aspire deploy` (Aspire CLI, pinned `ASPIRE_VERSION`) – provisions/updates ACA environment, Container App, Storage, role assignments, SWA resource; builds and pushes the API image to the shared registry `leifssharedacr` under repository `tsk-site-api` with a unique tag. Secrets (`MEMBER_PASSWORD`, `ADMIN_PASSWORD`, `SPOND_*`) are passed as Aspire parameters and land as **ACA secrets**.
+4. Build `web` with `VITE_API_BASE_URL` set to the API's address and upload `web/dist` to SWA (`Azure/static-web-apps-deploy@v1` with deployment token fetched via `az staticwebapp secrets list`, or SWA CLI). ⚠️ Spike S2.
+5. Smoke test: `GET /health` on the API and Playwright `@smoke` against production.
+   Steps 4 and 5 take the API and frontend addresses from environment variables: the default Azure hostnames until issue 6 is done, then `api.` and `ny.`, and `www.` after cutover.
 6. Job summary: API URL, SWA URL, image tag, commit.
 
 Why `aspire deploy` rather than `azd`: the sibling repos already deploy successfully with `aspire deploy` + OIDC + shared ACR, so we reuse that known-good recipe and identity setup ([ADR-0009](adr/0009-iac-aspire.md)). `azd` remains a fallback.
 
 ### Deploy identity (same pattern as flaskeinnsamling `docs/deploy.md`)
 
-- User-assigned managed identity or app registration with federated credential for the `production` environment.
-> **Before the first deployment, ask Leif** for the Azure subscription, region and resource group (and whether to reuse the siblings' shared container registry) – decision deferred to deploy time (plan open question 14). Names below are placeholders.
+- User-assigned managed identity in `rg-common` with a federated credential for the `production` environment. It belongs to this site only and needs no app registration.
 
-- *Contributor* + constrained *Role Based Access Control Administrator* on `<site resource group>`.
-- If a shared registry is reused: *AcrPush* + constrained RBAC admin (AcrPull only) on `<registry>`; custom *Resource Group Deployment Operator* on `<registry resource group>` (as in the sibling repos, e.g. `leifssharedacr`/`rg-common` – *example*).
+> **Placement (decided by Leif 2026-12-23, plan question 14):** a Visual Studio subscription with a monthly credit, the site's own resource group, and the siblings' shared registry. Everything regional, including this identity, goes in the same region as the shared registry, expected Norway East, confirmed in #34. Limits of the subscription: [ADR-0006](adr/0006-hosting-aca-and-swa.md#consequences).
+
+- *Contributor* + *Role Based Access Control Administrator* on `<site resource group>`, the latter constrained to the storage roles the API needs (*Storage Table Data Contributor*, *Storage Blob Data Contributor*, *Storage Blob Delegator*).
+- *AcrPush* + constrained RBAC admin (AcrPull only) on `leifssharedacr`; custom *Resource Group Deployment Operator* on `rg-common` (as in the sibling repos).
 
 ### Secrets and variables
 
 | Name | Type | Scope |
 |------|------|-------|
-| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP` | variables (values from Leif at first deployment) | environment `production` |
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | secrets – not passwords, but this repo's logs are public and GitHub masks only secrets | environment `production` |
+| `AZURE_LOCATION`, `AZURE_RESOURCE_GROUP`, and the registry's name and resource group | variables (location confirmed in #34) | environment `production` |
 | `MEMBER_PASSWORD`, `ADMIN_PASSWORD` | secrets – **provided by Leif**; the deploy passes them as Aspire parameters → ACA secrets. Rotate by updating the secret and re-running the deploy (logs everyone out) | environment `production` |
 | `SPOND_USERNAME`, `SPOND_PASSWORD` | secrets – personal Spond admin account ([ADR-0010](adr/0010-spond-integration.md)); rotate when the owner changes | environment `production` (Phase 5) |
-| `FRONTEND_ORIGINS` (comma-separated; pre-launch `https://ny.tastaskolekorps.no`, cutover `ny` + `www`, then `https://www.tastaskolekorps.no`) | variable | environment `production` |
+| `FRONTEND_ORIGINS` (comma-separated; SWA's default hostname until issue 6 is done, pre-launch `https://ny.tastaskolekorps.no`, cutover `ny` + `www`, then `https://www.tastaskolekorps.no`) | variable | environment `production` |
 
 ## 3. Issue-driven development
 
@@ -162,7 +165,7 @@ Created as GitHub issues on 2026-12-23; the issues are the source of truth from 
 | ID | Title | Type | Phase | Depends on |
 |----|-------|------|-------|-----------|
 | E0 (#37) | Foundations | epic | 0 | – |
-| S1 (#33) | Spike: DNS records for pre-launch `ny`/`api` (dev team) and cookie behaviour on `ny.`→`api.` in Safari/Chrome/Firefox | spike | 0 | – |
+| S1 (#33) | Spike: DNS records for pre-launch `ny`/`api` (dev team) (part A) and cookie behaviour on `ny.`→`api.` in Safari/Chrome/Firefox (part B) | spike | 0 | part A: –; part B: 6, 7 |
 | S2 (#34) | Spike: provision Static Web Apps (Free) from the Aspire AppHost and deploy `web/dist` from Actions | spike | 0 | – |
 | S3 (#35) | Spike: WYSIWYG editor choice (TipTap vs Lexical) + HTML sanitising rules | spike | 1 | – |
 | S4 (#36) | Spike: Playwright stack startup in CI (webServer vs Aspire.Hosting.Testing) | spike | 0 | 1 |
@@ -170,8 +173,8 @@ Created as GitHub issues on 2026-12-23; the issues are the source of truth from 
 | 2 | Aspire AppHost: Azurite (Tables+Blobs), API, Vite web, ServiceDefaults | feature | 0 | 1 |
 | 3 | PR checks workflow (`api`, `web`, `e2e`, `apphost`); hand the check names to Leif for the `main` ruleset | chore | 0 | 1 |
 | 4 | Issue templates, PR template, labels, milestones | chore | 0 | – |
-| 5 | Deploy workflow: **ask Leif for subscription/region/resource group/registry first**, then OIDC, `aspire deploy` to ACA, SWA upload, smoke test | feature | 0 | 2, S2 |
-| 6 | Pre-launch custom domains + managed certificates (`ny` on SWA, `api` on ACA) with `noindex` on `ny` | chore | 0 | 5, S1 |
+| 5 | Deploy workflow: Azure setup, OIDC, `aspire deploy` to ACA, SWA upload, smoke test | feature | 0 | 2, S2 |
+| 6 | Pre-launch custom domains + managed certificates (`ny` on SWA, `api` on ACA) with `noindex` on `ny` | chore | 0 | 5, S1 part A |
 | 7 | Auth: Member/Admin login, logout, `me`, policies, rate limit, CSRF header, Data Protection in Blob | feature | 0 | 2 |
 | 8 | Frontend shell: layout, navigation, login UI, services DI context, generated API client | feature | 0 | 7 |
 | E1 (#38) | Info pages + WYSIWYG | epic | 1 | E0 |

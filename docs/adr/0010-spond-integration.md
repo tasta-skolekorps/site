@@ -20,7 +20,7 @@ Requirement: read and index Spond data, and create/update Spond events. **Spond 
   - Tilsynsvakt: the Spond member/guardian **ids** needed for invitations, linked to existing guard records (name + phone are already stored by Tilsynsvakt).
   - **Not stored:** member/guardian profiles, contact details of others, attendance/responses, chat/posts, payments, birth dates. Member data needed for matching (e.g. phone → member id) is read in memory during a sync run and discarded; never logged.
 - **Write:** **only create/update of Tilsynsvakt duty events** (today's roster sync behaviour – ownership marker in description, guardian invites, 48 h reminder, manual-event skip, dry-run default). Any other write – e.g. Flaskeinnsamling reception events, concerts – is out of scope until Leif decides otherwise. Today's sync also replaces/cancels its *own* owned events when a shift changes ⚠️ (confirm this counts as "updates"; behaviour is kept as-is). Fail closed on unexpected shapes.
-- **Scheduling host:** start with a **GitHub Actions cron** that runs the sync job (as tilsynsvakt does today; ⚠️ minutes count against the org plan because `site` is private), and move to an **ACA scheduled job** (`PublishAsScheduledAzureContainerAppJob`) if minutes become an issue.
+- **Scheduling host:** start with a **GitHub Actions cron** that runs the sync job (as tilsynsvakt does today; standard runners are free because `site` is public). An **ACA scheduled job** (`PublishAsScheduledAzureContainerAppJob`) is the alternative if the cron does not work well enough.
 - Tests never call Spond: fake `ISpondClient` + recorded payload fixtures.
 
 ## Alternatives
