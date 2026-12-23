@@ -73,7 +73,7 @@ Every change starts as a GitHub issue; every PR closes (or references) an issue.
 - Type: `type:feature`, `type:bug`, `type:spike`, `type:chore`, `type:docs`, `type:epic`.
 - Priority: `priority:p0` (blocking), `priority:p1` (now), `priority:p2` (next).
 - Decision: `go:yes`, `go:no`, `go:needs-research`.
-- New labels to add: `area:api`, `area:web`, `area:infra`, `area:ci`, `feature:pages`, `feature:media`, `feature:tilsynsvakt`, `feature:flaskeinnsamling`, `feature:spond`, `feature:social`, `feature:auth`.
+- Area/feature labels (created with the backlog): `area:api`, `area:web`, `area:infra`, `area:ci`, `feature:pages`, `feature:media`, `feature:tilsynsvakt`, `feature:flaskeinnsamling`, `feature:spond`, `feature:social`, `feature:auth`.
 - Milestones = roadmap phases (`Phase 0 – Foundations` … `Phase 7 – Decommission`).
 
 ### Branches, commits, PRs
@@ -92,15 +92,15 @@ Every change starts as a GitHub issue; every PR closes (or references) an issue.
 
 ## 5. Proposed initial backlog
 
-Not created yet – to be created as GitHub issues once the plan is approved. IDs are placeholders. Each feature is planned in detail when implementation starts (in its issue).
+Created as GitHub issues on 2026-12-23; the issues are the source of truth from now on. IDs 1–30 match their issue numbers; other IDs show the issue number. Epics list their sub-issues. Each feature is planned in detail when implementation starts (in its issue).
 
 | ID | Title | Type | Phase | Depends on |
 |----|-------|------|-------|-----------|
-| E0 | Foundations | epic | 0 | – |
-| S1 | Spike: DNS records for pre-launch `ny`/`api` (dev team) and cookie behaviour on `ny.`→`api.` in Safari/Chrome/Firefox | spike | 0 | – |
-| S2 | Spike: provision Static Web Apps (Free) from the Aspire AppHost and deploy `web/dist` from Actions | spike | 0 | – |
-| S3 | Spike: WYSIWYG editor choice (TipTap vs Lexical) + HTML sanitising rules | spike | 1 | – |
-| S4 | Spike: Playwright stack startup in CI (webServer vs Aspire.Hosting.Testing) | spike | 0 | 1 |
+| E0 (#37) | Foundations | epic | 0 | – |
+| S1 (#33) | Spike: DNS records for pre-launch `ny`/`api` (dev team) and cookie behaviour on `ny.`→`api.` in Safari/Chrome/Firefox | spike | 0 | – |
+| S2 (#34) | Spike: provision Static Web Apps (Free) from the Aspire AppHost and deploy `web/dist` from Actions | spike | 0 | – |
+| S3 (#35) | Spike: WYSIWYG editor choice (TipTap vs Lexical) + HTML sanitising rules | spike | 1 | – |
+| S4 (#36) | Spike: Playwright stack startup in CI (webServer vs Aspire.Hosting.Testing) | spike | 0 | 1 |
 | 1 | Scaffold repo: `api/`, `web/`, `aspire/`, solution, central packages, `global.json` | chore | 0 | – |
 | 2 | Aspire AppHost: Azurite (Tables+Blobs), API, Vite web, ServiceDefaults | feature | 0 | 1 |
 | 3 | PR checks workflow (`api`, `web`, `e2e`, `apphost`); hand the check names to Leif for the `main` ruleset | chore | 0 | 1 |
@@ -109,34 +109,34 @@ Not created yet – to be created as GitHub issues once the plan is approved. ID
 | 6 | Pre-launch custom domains + managed certificates (`ny` on SWA, `api` on ACA) with `noindex` on `ny` | chore | 0 | 5, S1 |
 | 7 | Auth: Member/Admin login, logout, `me`, policies, rate limit, CSRF header, Data Protection in Blob | feature | 0 | 2 |
 | 8 | Frontend shell: layout, navigation, login UI, services DI context, generated API client | feature | 0 | 7 |
-| E1 | Info pages + WYSIWYG | epic | 1 | E0 |
+| E1 (#38) | Info pages + WYSIWYG | epic | 1 | E0 |
 | 9 | Pages API: CRUD, publish, visibility, revisions (Table + Blob) | feature | 1 | 7 |
 | 10 | Page rendering + menu (public/member) | feature | 1 | 9, 8 |
 | 11 | Admin WYSIWYG editor with sanitising | feature | 1 | 9, S3 |
 | 12 | Import historic content from **lydenavtasta.no** (one-time scrape/import into pages; details planned in the issue) | chore | 1 | 11 |
-| C1 | **Cutover:** `www` (+ apex) → SWA – lower TTLs, SWA custom-domain validation + TLS, `FRONTEND_ORIGINS` update, apex → `www` 301, remove `noindex`, smoke test, rollback plan; no other action on the old site ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) | chore | 1 (timing decided in the issue) | 6, 12 |
-| E2 | Media library | epic | 4 | E0 |
+| C1 (#32) | **Cutover:** `www` (+ apex) → SWA – lower TTLs, SWA custom-domain validation + TLS, `FRONTEND_ORIGINS` update, apex → `www` 301, remove `noindex`, smoke test, rollback plan; no other action on the old site ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) | chore | 1 (timing decided in the issue) | 6, 12 |
+| E2 (#39) | Media library | epic | 4 | E0 |
 | 13 | Media API: albums, SAS upload, thumbnails, Member/Admin visibility, `/content` auth check → short-lived SAS redirect, external-video items (only Public media), no public containers | feature | 4 | 7 |
 | 14 | Media gallery UI + insert image in editor | feature | 4 | 13, 11 |
-| E3 | Tilsynsvakt | epic | 2 | E0 |
+| E3 (#40) | Tilsynsvakt | epic | 2 | E0 |
 | 15 | Tilsynsvakt API: guards, shifts, swaps, sign-off, calendar rules (port + tests) | feature | 2 | 7 |
 | 16 | Tilsynsvakt UI: plan, roster, sign-up, swap, checklist, contacts (no offline/PWA) | feature | 2 | 15, 8 |
 | 17 | Tilsynsvakt admin UI: guards and duties | feature | 2 | 15 |
 | 18 | Migrate Tilsynsvakt data (tool in `tools/`, JSON backup, dry-run, verification report) | feature | 2 | 15 |
-| E4 | Flaskeinnsamling | epic | 3 | E0 |
+| E4 (#41) | Flaskeinnsamling | epic | 3 | E0 |
 | 19 | Flaskeinnsamling API: seasons, assignments, reception, import/export, Rodeark PDF (port + tests) | feature | 3 | 7 |
 | 20 | Rode map, reception list, family info page | feature | 3 | 19, 8 |
 | 21 | Flaskeinnsamling admin UI incl. Mottaksliste print | feature | 3 | 19 |
 | 22 | Migrate Flaskeinnsamling season data (tool in `tools/`, JSON backup, dry-run, verification report) | feature | 3 | 19 |
-| E5 | Spond integration | epic | 5 | E0 |
+| E5 (#42) | Spond integration | epic | 5 | E0 |
 | 23 | Spond client module (port from tilsynsvakt) + fake Spond for tests | feature | 5 | 2 |
 | 24 | Spond event index: scheduled read → minimal `SpondEvents` projection ([ADR-0010](adr/0010-spond-integration.md)); calendar UI | feature | 5 | 23 |
 | 25 | Move Tilsynsvakt roster sync into site (scheduled job), disable old workflow | feature | 5 | 23, 18 |
 | 26 | Admin "sync now" + dry-run preview of Tilsynsvakt Spond event create/update; Spond credential rotation runbook (writes beyond Tilsynsvakt are out of scope) | feature | 5 | 25 |
-| E6 | Social media | epic | 6 | E0 |
+| E6 (#43) | Social media | epic | 6 | E0 |
 | 27 | Social embeds on front page: Facebook Page Plugin + Instagram featured posts, click-to-load placeholders, embed allow-list in sanitiser/CSP ([ADR-0015](adr/0015-social-media-and-external-embeds.md)) | feature | 6 | 10 |
-| 27b | TikTok creator-profile embed behind feature flag ("maybe") | feature | 6 | 27 |
-| E7 | Decommission | epic | 7 | E3, E4, E5 |
+| 27b (#31) | TikTok creator-profile embed behind feature flag ("maybe") | feature | 6 | 27 |
+| E7 (#44) | Decommission | epic | 7 | E3, E4, E5 |
 | 28 | Redirect old URLs (`tilsynsvakt.tastaskolekorps.no`, Flaskeinnsamling GitHub Pages) to the new routes, then archive both repos and delete their Azure resources (after backup) | feature | 7 | 16, 18, 20, 22, 25 |
 | 29 | Privacy page + cookie/consent text (incl. Spond integration and click-to-load embeds) | docs | 1 | 10 |
 | 30 | Backups: soft delete + admin export | feature | 4 | 9, 13 |

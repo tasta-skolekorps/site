@@ -37,3 +37,8 @@
 - ACA now always on (`minReplicas 1`): ≈ USD 4–6/month idle. Rates came from the Azure Retail Prices API (`prices.azure.com/api/retail/prices`), because the pricing page renders prices client-side. Idle vCPU is 1/8 of active; memory costs the same idle or active.
 - QuestPDF Community: free under USD 1 M revenue / qualifying non-profits; government/public-sector excluded → note that the band must be its own legal entity.
 - Old site is out of scope (DNS switch only); historic content comes from lydenavtasta.no (issue 12). Leif creates the `main` ruleset; add required checks only after `pr.yml` exists.
+
+### 2026-12-23 – Plan accepted, backlog created
+- Issues #1–#30 match backlog IDs; epics #37–#44. Phase order: info pages → Tilsynsvakt → Flaskeinnsamling → media → Spond → social.
+- Repo uses SHA-256 object format: `actions/checkout` v4 fails on non-push events (heartbeat); the newer pin in `sync-squad-labels.yml` works.
+- `issues: labeled` fires squad-heartbeat once per label per issue – bulk labelling costs Actions minutes.
