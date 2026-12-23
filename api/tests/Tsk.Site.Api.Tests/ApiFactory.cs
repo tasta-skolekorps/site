@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
@@ -73,6 +74,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         return client;
     }
 
+    // Program runs on its own thread. If it fails to start and disposes the host before the test thread
+    // is waiting for it, the test gets ObjectDisposedException instead of the reason. So hold it until then.
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        builder.ConfigureServices(services => services.AddSingleton<IHostLifetime>(new HeldStart(listening.Task)));
+
+        var host = builder.Build();
+        var started = host.StartAsync();
+        listening.SetResult();
+        started.GetAwaiter().GetResult();
+        return host;
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(EnvironmentName);
@@ -103,6 +118,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<IStartupFilter, PolicyEndpoints>();
         });
+    }
+
+    // The host awaits its lifetime before it validates options or starts anything.
+    private sealed class HeldStart(Task release) : IHostLifetime
+    {
+        public Task WaitForStartAsync(CancellationToken cancellationToken) => release.WaitAsync(cancellationToken);
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     // Endpoints that exist only in the test host, so the policies can be tried over HTTP.
