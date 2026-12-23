@@ -4,7 +4,7 @@ Decisions: [ADR-0012 CI/CD](adr/0012-ci-cd-github-actions.md), [ADR-0013 issue-d
 
 ## 1. PR checks
 
-Workflow [`.github/workflows/pr.yml`](../.github/workflows/pr.yml), trigger: `pull_request` to `main` (+ `workflow_dispatch`). Path filters are **not** used on required jobs (skipped required checks block merging); jobs are fast enough to always run. `api`, `web` and `apphost` exist; `e2e` is still to be added (issue 3, part 3c).
+Workflow [`.github/workflows/pr.yml`](../.github/workflows/pr.yml), trigger: `pull_request` to `main` (+ `workflow_dispatch`). Path filters are **not** used on required jobs (skipped required checks block merging); jobs are fast enough to always run.
 
 | Job | Runner | Steps | Required |
 |-----|--------|-------|----------|
