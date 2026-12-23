@@ -28,11 +28,13 @@ Also: `concurrency: pr-${{ github.ref }}` with `cancel-in-progress: true`; Depen
 
 Setup, roles and runbooks: [deploy.md](deploy.md). Workflow [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml), trigger: `push` to `main` + `workflow_dispatch`. Environment **`production`** (deployment branch policy: `main` only). `concurrency: deploy-production` (no cancel).
 
-1. Re-run fast tests (`dotnet test`, `npm run test`) – guards against merge skew.
-2. `azure/login` with **OIDC** (federated credential for `repo:tasta-skolekorps@334118641/site@1499733147:environment:production`), no client secrets. Repos created after 2026-07-15 use this ID-based subject ([GitHub docs](https://docs.github.com/en/actions/reference/security/oidc)); the form without IDs is rejected. Before anything is changed, a guard stops the run if the active subscription or tenant is not the expected one.
+The jobs are `test` → `deploy` → `web` → `publish`; only `deploy` and `publish` use environment `production` and may sign in to Azure ([deploy.md](deploy.md)).
+
+1. `test`: re-run fast tests (`dotnet test`, `npm run test`) – guards against merge skew.
+2. `deploy`: `azure/login` with **OIDC** (federated credential for `repo:tasta-skolekorps@334118641/site@1499733147:environment:production`), no client secrets. Repos created after 2026-07-15 use this ID-based subject ([GitHub docs](https://docs.github.com/en/actions/reference/security/oidc)); the form without IDs is rejected. Before anything is changed, a guard stops the run if the active subscription or tenant is not the expected one.
 3. `aspire deploy` (Aspire CLI, pinned `ASPIRE_VERSION`) – provisions/updates ACA environment, Container App, Storage, role assignments, SWA resource; builds and pushes the API image to the shared registry `leifssharedacr` under repository `tsk-site-api` with a unique tag. Secrets (`MEMBER_PASSWORD`, `ADMIN_PASSWORD`, `SPOND_*`) are passed as Aspire parameters and land as **ACA secrets**: set `Parameters__member_password` and `Parameters__admin_password` from the two passwords, and pass `FRONTEND_ORIGINS` through as an environment variable of the same name. The API refuses to start if a password is missing or both are equal.
-4. Build `web` with `VITE_API_BASE_URL` set to the API's address and upload `web/dist` to SWA with the SWA CLI and a deployment token fetched via `az staticwebapp secrets list` ([ADR-0009](adr/0009-iac-aspire.md)).
-5. Smoke test: the new API revision is ready, `GET /health` returns 200, and the frontend serves this build's app shell. The browser login smoke test is added with the frontend shell (issue 8).
+4. `web` builds `web` with `VITE_API_BASE_URL` set to the API's address, without Azure access or secrets, and hands `web/dist` over as an artifact. `publish` signs in again (same guard), fetches the deployment token with `az staticwebapp secrets list`, signs out, and uploads with the SWA CLI locked in `.github/swa-cli` ([ADR-0009](adr/0009-iac-aspire.md)).
+5. Smoke test: the new API revision is ready, `GET /health` returns 200, and the frontend serves this commit's `version.txt` and app shell. The browser login smoke test is added with the frontend shell (issue 8).
    Steps 4 and 5 use the default Azure hostnames unless the variables `API_BASE_URL` and `FRONTEND_BASE_URL` are set (issue 6).
 6. Job summary: API URL, SWA URL, image tag, commit.
 

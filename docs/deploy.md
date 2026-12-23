@@ -8,10 +8,18 @@ deploy (production)
   OIDC login → guard         stops on any other subscription or tenant
   aspire deploy              API image to the shared registry, ACA, Storage, SWA
   wait for the new revision
-  build web → upload to SWA
-  smoke test                 API /health = 200, frontend serves this build
+  find the Static Web App
+web                          npm ci, build, upload artifact (no Azure access, no secrets)
+publish (production)
+  install the SWA CLI        locked in .github/swa-cli, no install scripts
+  download artifact
+  OIDC login → guard
+  fetch SWA token → az logout → upload to SWA
+  smoke test                 API /health = 200, frontend serves this commit
   job summary                API URL, frontend URL, image tag, commit
 ```
+
+Frontend dependencies are third-party code, so the build runs in a job that cannot reach Azure. The SWA CLI must run in `publish`; it starts after `az logout` and without the variables that request OIDC tokens. This limits exposure but is no hard boundary within a job, so keep its lockfile reviewed. The CLI also downloads Microsoft's upload binary at run time; it checks the checksum, but the version is not locked.
 
 This repository and its logs are public. Never write a subscription, tenant or client ID, an account name, a mail address or a secret into the repo, an issue or a log.
 
@@ -86,6 +94,8 @@ On Windows, `az.cmd` garbles this text. Call the CLI's own `python.exe -IBm azur
 
 AcrPush covers every repository in the shared registry, so this identity could overwrite another app's image. It is used by this site only. If the registry is ever switched to repository permissions (ABAC), AcrPush and AcrPull stop working.
 
+Two more accepted risks: the condition on the registry role limits which role can be removed, not whose, so this identity could delete any app's AcrPull assignment there; and *Resource Group Deployment Operator* on `rg-common` lets it read or cancel other deployments in that group.
+
 Then create the environment, limited to `main`, and enter the values above. Pipe IDs into `gh secret set <name> --env production` so they never appear on a command line.
 
 **Budget alert:** `tsk-site-monthly-credit` covers the whole subscription, because everything in it shares the monthly credit. It mails the owner at 50 % and 80 % of actual cost (**Cost Management > Budgets** in the portal). It only warns, and cost data can be a day old.
@@ -116,17 +126,20 @@ Copying needs a data role, which Owner does not include. Give yourself *Storage 
 
 ```powershell
 $account = az storage account list -g rg-tsk-site-prod --subscription $sub --query '[0].name' -o tsv
+# Outside the repo, which is public. download-batch needs an existing directory.
+$export = Join-Path $HOME 'tsk-site-export\dataprotection'
+New-Item -ItemType Directory -Force $export | Out-Null
 
 # Export
 az storage blob download-batch --account-name $account --auth-mode login --subscription $sub `
-    -s dataprotection -d ./export/dataprotection
+    -s dataprotection -d $export
 
 # Restore
 az storage blob upload-batch --account-name $account --auth-mode login --subscription $sub `
-    -d dataprotection -s ./export/dataprotection --overwrite
+    -d dataprotection -s $export --overwrite
 ```
 
-The export contains the keys that sign login cookies. Keep it off shared drives and out of the repo, and delete it when done. Losing the keys only logs everyone out.
+The export contains the keys that sign login cookies. Keep it out of the repo and off shared or synced drives, and delete it when done (`Remove-Item -Recurse $HOME\tsk-site-export`). Losing the keys only logs everyone out.
 
 ## Move to another subscription
 

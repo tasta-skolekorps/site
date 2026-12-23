@@ -61,10 +61,15 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    # GitHub drops an output that contains a masked value, so none of these may hold an account name or ID.
+    outputs:
+      api_url: ${{ steps.api.outputs.url }}
+      image_tag: ${{ steps.api.outputs.tag }}
+      swa_name: ${{ steps.web.outputs.name }}
+      web_url: ${{ steps.web.outputs.url }}
     env:
       # Keep in step with the Aspire.Hosting.* versions in Directory.Packages.props.
       ASPIRE_VERSION: 17.0.2
-      SWA_CLI_VERSION: 2.1.0
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
     steps:
@@ -74,11 +79,6 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # No npm cache: nothing restored from another run belongs in a job that can reach Azure.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: web/.nvmrc
-          package-manager-cache: false
       - name: Install the Aspire CLI
         run: dotnet tool install --global Aspire.Cli --version "$ASPIRE_VERSION"
 
@@ -157,52 +157,129 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "url=${FRONTEND_BASE_URL:-https://$host}" >> "$GITHUB_OUTPUT"
 
+  # Third-party build code. No environment, secrets or OIDC permission.
+  web:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No npm cache: nothing restored from another run belongs in what is published.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          package-manager-cache: false
       - name: Build the frontend
         working-directory: web
         env:
-          VITE_API_BASE_URL: ${{ steps.api.outputs.url }}
-        run: npm ci && npm run build
+          VITE_API_BASE_URL: ${{ needs.deploy.outputs.api_url }}
+        run: |
+          test -n "$VITE_API_BASE_URL"
+          npm ci
+          npm run build
+          # Lets the smoke test tell this build from an earlier upload with the same index.html.
+          echo "$GITHUB_SHA" > dist/version.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
+  publish:
+    needs: [deploy, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          package-manager-cache: false
+      # Before the login, from the committed lockfile and without install scripts.
+      - name: Install the SWA CLI
+        working-directory: .github/swa-cli
+        run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web/dist
+
+      - name: Azure login (OIDC)
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Subscription guard
+        shell: pwsh
+        env:
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+        run: |
+          ./scripts/Assert-AzureSubscription.ps1
+          az account show --subscription $env:AZURE_SUBSCRIPTION_ID -o json | ConvertFrom-Json |
+            ForEach-Object { $_.name; $_.tenantDisplayName; $_.tenantDefaultDomain } |
+            Where-Object { $_ } | ForEach-Object { "::add-mask::$_" }
+
+      # The CLI gets the deployment token only: no Azure session and no way to request a new OIDC token.
       - name: Upload to Static Web Apps
         working-directory: web
         shell: bash
         env:
-          SITE_NAME: ${{ steps.web.outputs.name }}
+          SITE_NAME: ${{ needs.deploy.outputs.swa_name }}
         run: |
           token=$(az staticwebapp secrets list --subscription "$SUBSCRIPTION_ID" --resource-group "$RESOURCE_GROUP" \
             --name "$SITE_NAME" --query properties.apiKey -o tsv)
           test -n "$token"
           echo "::add-mask::$token"
-          # Through the environment, so the token is never on a command line.
-          SWA_CLI_DEPLOYMENT_TOKEN="$token" npx --yes "@azure/static-web-apps-cli@$SWA_CLI_VERSION" deploy ./dist --env production
+          az logout
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          # exec, so no parent shell keeps the unset variables. The token stays off the command line.
+          SWA_CLI_DEPLOYMENT_TOKEN="$token" exec "$GITHUB_WORKSPACE/.github/swa-cli/node_modules/.bin/swa" \
+            deploy ./dist --env production
 
       - name: Smoke test
         shell: bash
         env:
-          API_URL: ${{ steps.api.outputs.url }}
-          WEB_URL: ${{ steps.web.outputs.url }}
+          API_URL: ${{ needs.deploy.outputs.api_url }}
+          WEB_URL: ${{ needs.deploy.outputs.web_url }}
         run: |
           curl --fail --silent --show-error --max-time 30 --retry 10 --retry-delay 6 --retry-all-errors \
             --output /dev/null "$API_URL/health"
           echo "API /health returned 200."
-          # The app shell of this build, so an earlier upload cannot pass.
+          # This build's commit and app shell, so an earlier upload cannot pass.
           for attempt in $(seq 1 30); do
-            if curl --fail --silent --max-time 30 "$WEB_URL/" | cmp --silent - web/dist/index.html; then
-              echo "The frontend serves this build's app shell."
+            if curl --fail --silent --max-time 30 "$WEB_URL/version.txt" | cmp --silent - web/dist/version.txt &&
+               curl --fail --silent --max-time 30 "$WEB_URL/" | cmp --silent - web/dist/index.html; then
+              echo "The frontend serves this build."
               exit 0
             fi
             sleep 10
           done
-          echo "::error::The frontend does not serve this build's app shell."
+          echo "::error::The frontend does not serve this build."
           exit 1
 
       - name: Summarise
-        if: ${{ !cancelled() && steps.api.outcome == 'success' }}
+        if: ${{ !cancelled() }}
         shell: bash
         env:
-          API_URL: ${{ steps.api.outputs.url }}
-          WEB_URL: ${{ steps.web.outputs.url }}
-          IMAGE_TAG: ${{ steps.api.outputs.tag }}
+          API_URL: ${{ needs.deploy.outputs.api_url }}
+          WEB_URL: ${{ needs.deploy.outputs.web_url }}
+          IMAGE_TAG: ${{ needs.deploy.outputs.image_tag }}
           JOB_STATUS: ${{ job.status }}
         run: |
           {
