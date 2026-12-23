@@ -245,8 +245,8 @@ Notes:
 - Container App: 0.25 vCPU / 0.5 GiB, `minReplicas = 1` (always on – no cold starts, Leif), `maxReplicas = 1` (single replica keeps in-memory rate limiting and tile cache simple).
 - Aspire dashboard disabled in Azure (`WithDashboard(false)`) to keep cost down.
 - Custom domain on ACA uses the **free managed certificate** (needs a CNAME directly to the app FQDN; app must be reachable during issuance/renewal – verified on Learn). SWA Free gives free TLS on custom domains.
-- **Placement (decided by Leif 2026-12-23, plan question 14):** a Visual Studio subscription with a monthly credit, the site's own resource group, and the shared registry `leifssharedacr` in `rg-common`. All regional resources go in the same region as the shared registry, expected Norway East, confirmed in #34. They are deployment parameters, not hardcoded in the AppHost.
-- **Static Web Apps** is a global service. Its location only places managed Functions, which we do not use: the site's region if #34 shows that it is accepted, otherwise West Europe.
+- **Placement (decided by Leif 2026-12-23, plan question 14):** a Visual Studio subscription with a monthly credit, the site's own resource group, and the shared registry `leifssharedacr` in `rg-common`. All regional resources go in the same region as the shared registry, Norway East (confirmed in #34). They are deployment parameters, not hardcoded in the AppHost.
+- **Static Web Apps** is a global service. Its location only places managed Functions, which we do not use: West Europe, because Azure does not offer it in Norway East (#34).
 - **Limits of the subscription:** its terms cover development and testing, not production. There is no uptime guarantee, and everything stops for the rest of the billing period if the credit runs out. See [ADR-0006](adr/0006-hosting-aca-and-swa.md#consequences).
 
 ### 7.1 Domains, pre-launch and cutover
