@@ -27,7 +27,7 @@ test('front page loads', async ({ page }) => {
   await page.goto('/');
 
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Deliberate failure' }),
+    page.getByRole('heading', { level: 1, name: 'Tasta skolekorps' }),
   ).toBeVisible();
 });
 
