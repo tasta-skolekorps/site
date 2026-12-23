@@ -58,6 +58,15 @@ npm run build
 
 `npm run dev` starts the Vite dev server. NuGet package versions belong in `Directory.Packages.props`, never in a project file.
 
+The Azurite contract tests are skipped unless `TSK_AZURITE_CONNECTION_STRING` is set, for example to `UseDevelopmentStorage=true` with Azurite on its default ports.
+
+`web/src/api/schema.d.ts` is generated from the API. After changing the API contract, run this and commit the result:
+
+```text
+dotnet build api/src/Tsk.Site.Api
+npm --prefix web run generate:api
+```
+
 ## Documentation
 
 The plan, tech stack and architecture are in [docs/](docs/README.md):

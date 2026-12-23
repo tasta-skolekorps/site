@@ -16,3 +16,5 @@
 ## Learnings
 
 <!-- Append new learnings below -->
+
+- 2026-12-23 (#3, part 3a): the build-time OpenAPI generator ignores `OpenApiOptions.OpenApiVersion` and writes 3.2. Set `OpenApiGenerateDocumentsOptions` to `--openapi-version OpenApi3_1` in the API project.
