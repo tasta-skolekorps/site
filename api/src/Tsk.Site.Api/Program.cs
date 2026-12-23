@@ -8,6 +8,8 @@ builder.Services.AddOpenApi(options => options.OpenApiVersion = OpenApiSpecVersi
 var app = builder.Build();
 
 app.MapDefaultEndpoints();
+// Deliberate contract change for issue 3, to be reverted.
+app.MapGet("/api/temporary", () => "temporary");
 
 app.Run();
 
