@@ -1,0 +1,100 @@
+name: Spike 36 E2E startup
+
+# SPIKE #36: temporary, removed before merge.
+on:
+  push:
+    branches: [leifbjarte-playwright-ci-startup-spike]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  webserver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+        ports:
+          - 10000:10000
+          - 10001:10001
+          - 10002:10002
+        options: >-
+          --health-cmd "nc -z 127.0.0.1 10000 && nc -z 127.0.0.1 10002"
+          --health-interval 2s
+          --health-retries 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Cookie over HTTP (report only)
+        continue-on-error: true
+        run: npx playwright test --output=test-results-http
+      - name: E2E over HTTPS
+        run: npm run test:e2e
+        env:
+          E2E_HTTPS: 1
+      - name: No processes left
+        if: ${{ !cancelled() }}
+        run: |
+          sleep 5
+          ps -eo pid,args | grep -Ei 'dotnet|Tsk\.Site|vite|msbuild|compiler' | grep -v grep && exit 1
+          ss -ltnH '( sport = :4173 or sport = :5199 )' | grep . && exit 1
+          echo 'Nothing left behind.'
+      - name: Deliberate failure, to check that API logs show
+        continue-on-error: true
+        run: npm run test:e2e -- -g "page loads"
+        env:
+          E2E_HTTPS: 1
+          SPIKE_FAIL: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-${{ github.run_attempt }}
+          path: web/playwright-report
+          retention-days: 7
+
+  aspire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test -c playwright.aspire.config.ts
+      - name: Processes and containers left
+        if: ${{ !cancelled() }}
+        run: |
+          sleep 30
+          ps -eo pid,args | grep -Ei 'dotnet|Tsk\.Site|vite|dcp' | grep -v grep || echo 'No processes left.'
+          docker ps --format '{{.Names}} {{.Image}}'

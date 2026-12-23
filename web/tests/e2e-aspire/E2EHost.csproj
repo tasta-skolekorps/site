@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- SPIKE #36: option 2, removed before merge. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" />
+    <ProjectReference Include="..\..\..\aspire\Tsk.Site.AppHost\Tsk.Site.AppHost.csproj" />
+  </ItemGroup>
+
+</Project>
