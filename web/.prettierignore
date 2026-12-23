@@ -1,9 +1,5 @@
 coverage
 dist
 node_modules
-playwright-report
-test-results
-**/bin
-**/obj
 package-lock.json
 src/api/schema.d.ts
