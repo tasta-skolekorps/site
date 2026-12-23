@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aspire.Hosting.Azure;
+using Azure.Provisioning;
 using Azure.Provisioning.AppContainers;
 using Azure.Provisioning.Storage;
 
@@ -15,12 +16,20 @@ var storage = builder.AddAzureStorage("storage")
     });
 var tables = storage.AddTables("tables");
 var blobs = storage.AddBlobs("blobs");
+// Holds the key ring that encrypts auth cookies. Private, like every container in this account.
+var dataProtection = storage.AddBlobContainer("dataprotection");
+
+var memberPassword = builder.AddParameter("member-password", secret: true);
+var adminPassword = builder.AddParameter("admin-password", secret: true);
 
 var api = builder.AddDotnetProject("api", "../../api/src/Tsk.Site.Api/Tsk.Site.Api.csproj")
     .WithReference(tables)
     .WithReference(blobs)
+    .WithReference(dataProtection)
     .WaitFor(storage)
     .WithEnvironment("ASPNETCORE_ENVIRONMENT", builder.Environment.EnvironmentName)
+    .WithEnvironment("Auth__MemberPassword", memberPassword)
+    .WithEnvironment("Auth__AdminPassword", adminPassword)
     // Container Apps probes when publishing; the readiness probe is also the dashboard health check locally.
     .WithHttpProbe(ProbeType.Liveness, "/alive")
     .WithHttpProbe(ProbeType.Readiness, "/health")
@@ -29,13 +38,28 @@ var api = builder.AddDotnetProject("api", "../../api/src/Tsk.Site.Api/Tsk.Site.A
 if (builder.ExecutionContext.IsRunMode)
 {
     // Local only: Aspire fails a publish that has an unconsumed Vite app, and hosting it in Azure comes with SWA.
-    builder.AddViteApp("web", "../../web")
+    var web = builder.AddViteApp("web", "../../web")
         .WithReference(api)
         .WaitFor(api)
         .WithHttpHealthCheck("/");
+
+    // The Vite proxy forwards the browser's Origin header, so the API must allow the dev server.
+    api.WithEnvironment("Frontend__Origins__0", web.GetEndpoint("http"));
 }
 else
 {
+    // The deploy passes the comma-separated FRONTEND_ORIGINS; the API reads the list Frontend:Origins.
+    var origins = (builder.Configuration["FRONTEND_ORIGINS"] ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    for (var i = 0; i < origins.Length; i++)
+    {
+        api.WithEnvironment($"Frontend__Origins__{i}", origins[i]);
+    }
+
+    // Aspire already sets this; stated here because without it every visitor shares one login rate limit.
+    // Only the Container Apps ingress can reach the app, so the client address it appends is trusted.
+    api.WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true");
+
     // Azure resources are declared only when publishing, so running locally needs no Azure settings.
     var registryName = builder.AddParameter("registry-name");
     var registryResourceGroup = builder.AddParameter("registry-resource-group");
@@ -65,6 +89,9 @@ else
             var container = app.Template.Containers.Single().Value!;
             container.Resources.Cpu = 0.25;
             container.Resources.Memory = "0.5Gi";
+
+            // Aspire turns on Container Apps' own Data Protection setup for .NET; the API has its own key ring.
+            ((BicepValue<bool>)app.Configuration.ProvisionableProperties["AutoConfigureDataProtection"]).Assign(false);
         });
 }
 
