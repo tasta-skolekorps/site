@@ -10,3 +10,27 @@
 .squad-workstream
 # APM: downloaded package cache
 apm_modules/
+
+# .NET
+[Bb]in/
+[Oo]bj/
+TestResults/
+*.user
+.vs/
+.aspire/
+
+# Node / web
+node_modules/
+web/dist/
+web/coverage/
+*.tsbuildinfo
+*.local
+.env
+.env.*
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/

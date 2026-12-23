@@ -16,3 +16,9 @@
 ## Learnings
 
 <!-- Append new learnings below -->
+
+### 2026-12-23: Repo scaffold (#1)
+
+- Aspire 17.0.2 brings in `YamlDotNet` 18.1.0 (advisory GHSA-r5w3-c3gf-w53h), which fails restore under warnings-as-errors. It is pinned to 18.1.2 through central transitive pinning; drop the pin once Aspire ships a fixed version.
+- Test projects use `xunit.v3.mtp-off`: plain `xunit.v3` 4.x runs on Microsoft.Testing.Platform, which rejects the VSTest `dotnet test` path and fails a project with no tests.
+- `TargetFramework`, nullable and analyzer settings live in `Directory.Build.props`; new projects should not repeat them.

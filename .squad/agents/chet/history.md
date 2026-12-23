@@ -16,3 +16,9 @@
 ## Learnings
 
 <!-- Append new learnings below -->
+
+### 2026-12-23: `web/` scaffold (#1)
+
+- `eslint-plugin-jsx-a11y` 6.10.2 does not support ESLint 10, so there is no accessibility linting yet.
+- `web/.gitattributes` forces LF so the Prettier check passes on a Windows clone.
+- TypeScript is held at `~5.9` for `openapi-typescript`.

@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/api/" />
+  <Folder Name="/api/src/">
+    <Project Path="api/src/Tsk.Site.Api/Tsk.Site.Api.csproj" />
+  </Folder>
+  <Folder Name="/api/tests/">
+    <Project Path="api/tests/Tsk.Site.Api.ContractTests/Tsk.Site.Api.ContractTests.csproj" />
+    <Project Path="api/tests/Tsk.Site.Api.Tests/Tsk.Site.Api.Tests.csproj" />
+  </Folder>
+  <Folder Name="/aspire/">
+    <Project Path="aspire/Tsk.Site.AppHost/Tsk.Site.AppHost.csproj" />
+    <Project Path="aspire/Tsk.Site.ServiceDefaults/Tsk.Site.ServiceDefaults.csproj" />
+  </Folder>
+</Solution>
