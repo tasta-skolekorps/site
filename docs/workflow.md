@@ -61,9 +61,11 @@ Why `aspire deploy` rather than `azd`: the sibling repos already deploy successf
 
 Every change starts as a GitHub issue; every PR closes (or references) an issue.
 
-### Issue types (templates to be added in Phase 0 under `.github/ISSUE_TEMPLATE/`)
+### Issue types
 
-| Template | Type | Label | Sections |
+Feature, Bug and Spike have issue forms in [`.github/ISSUE_TEMPLATE/`](../.github/ISSUE_TEMPLATE/). Epic, Chore and Docs have no form: open a blank issue, write the sections below and set the Type field and label yourself.
+
+| Issue | Type | Label | Sections |
 |----------|------|-------|----------|
 | Feature | `Feature` | `type:feature` | User story ("Som medlem vil jeg … slik at …"), role(s), acceptance criteria (checkboxes, Given/When/Then), API endpoints affected, UI screens, tests required (integration/E2E), privacy notes, out of scope |
 | Bug | `Bug` | `type:bug` | Steps to reproduce, expected, actual, role, browser/device, screenshot |
@@ -135,7 +137,7 @@ Setting Status with `gh` needs the `project` token scope. Add it once with `gh a
 - Commits: English, imperative ("Add member login endpoint"). Conventional Commits prefixes optional.
 - PR title: same as the issue title; PR body starts with **`Closes #N`** (or `Refs #N` for partial work) so the issue is linked and auto-closed on merge.
 - Always write the PR body with the `pr` skill ([Agent skills](#agent-skills-apm)): the `Closes #N`/`Refs #N` line stays first, followed by the skill's Summary, Evidence (screenshots, tests added) and Merge Danger sections, then the template's checklist.
-- PR template (Phase 0): Summary, `Closes #`, screenshots for UI, test evidence (which tests added), checklist (docs updated, no secrets, Norwegian UI texts reviewed, privacy rules respected).
+- PR template ([`.github/pull_request_template.md`](../.github/pull_request_template.md)): `Closes #N`, Summary, Evidence (screenshots for UI, which tests added), Merge Danger, checklist (docs updated, no secrets, Norwegian UI texts reviewed, privacy rules respected) and the [definition of done](#4-definition-of-done).
 - Squash merge → deploy. Small PRs (one issue each). No direct pushes to `main`, including docs.
 
 ### Agent skills (APM)

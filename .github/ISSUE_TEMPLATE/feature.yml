@@ -1,0 +1,65 @@
+name: Feature
+description: A new capability for the site
+type: Feature
+labels: ["type:feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is public. Do not include personal data (names, phone numbers, information about children) or secrets.
+  - type: textarea
+    id: user-story
+    attributes:
+      label: User story
+      description: '"Som medlem vil jeg … slik at …"'
+      placeholder: Som medlem vil jeg … slik at …
+    validations:
+      required: true
+  - type: dropdown
+    id: roles
+    attributes:
+      label: Role(s)
+      multiple: true
+      options:
+        - Public
+        - Member
+        - Admin
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance criteria
+      description: One checkbox per criterion, written as Given/When/Then.
+      value: |
+        - [ ] Given …, when …, then …
+    validations:
+      required: true
+  - type: textarea
+    id: api-endpoints
+    attributes:
+      label: API endpoints affected
+      placeholder: GET /api/…
+  - type: textarea
+    id: ui-screens
+    attributes:
+      label: UI screens
+  - type: textarea
+    id: tests
+    attributes:
+      label: Tests required
+      description: Integration tests for every new endpoint, E2E for every new user journey.
+      value: |
+        - Integration:
+        - E2E:
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy notes
+      description: Which personal data is stored or shown, and who can see it.
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope

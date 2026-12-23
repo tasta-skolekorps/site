@@ -1,0 +1,50 @@
+name: Bug
+description: Something does not work as expected
+type: Bug
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is public. Do not include passwords, personal data (names, phone numbers, information about children) or security vulnerabilities.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to …
+        2. Click …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role
+      options:
+        - Public
+        - Member
+        - Admin
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser/device
+      placeholder: Safari on iPhone
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Drag and drop an image. Remove or blur all personal data first.
