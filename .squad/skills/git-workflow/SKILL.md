@@ -16,6 +16,7 @@ Project override of Squad's bundled `git-workflow` skill. `docs/workflow.md` is 
 - All changes, code and docs, go via PR to `main`. Never push directly to `main`.
 - Every change starts as a GitHub issue. Keep PRs small, one issue each.
 - Every issue gets both GitHub's Type field (`--type`) and exactly one `type:*` label. See the mapping in [docs/workflow.md §3](../../../docs/workflow.md#3-issue-driven-development).
+- Keep the issue's project board Status correct: set `In Progress` before the first edit, and check it is `Done` after the issue closes. For stopped or reopened work and the required token scope, see [docs/workflow.md §3](../../../docs/workflow.md#project-board-status).
 - Branch name: `squad/{issue-number}-{slug}`, e.g. `squad/23-member-login`, `squad/41-swap-accept-409`, `squad/7-swa-provisioning`. The issue type is shown by its Type field and `type:*` label, not the branch name.
 - Commits: English, imperative ("Add member login endpoint"). Conventional Commits prefixes are optional.
 - PR title: same as the issue title.
@@ -25,6 +26,9 @@ Project override of Squad's bundled `git-workflow` skill. `docs/workflow.md` is 
 ## Issue Work
 
 ```bash
+# Set the project board Status before the first edit
+gh project item-edit 1 --owner tasta-skolekorps --url https://github.com/tasta-skolekorps/site/issues/23 --field Status --value "In Progress"
+
 git fetch origin main
 git switch -c squad/23-member-login --no-track origin/main
 
@@ -43,6 +47,9 @@ After the PR is merged:
 git switch main
 git pull origin main
 git branch -D squad/23-member-login   # -d refuses after a squash merge
+
+# With `Closes #23`, this should print Done; if not, run the command above with --value "Done"
+gh issue view 23 --json projectItems --jq '.projectItems[0].status.name'
 ```
 
 GitHub deletes the remote branch on merge.

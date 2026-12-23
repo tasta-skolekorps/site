@@ -85,6 +85,29 @@ Templates must set both too: `type:` and `labels:` as top-level keys in issue fo
 - Area/feature labels (created with the backlog): `area:api`, `area:web`, `area:infra`, `area:ci`, `feature:pages`, `feature:media`, `feature:tilsynsvakt`, `feature:flaskeinnsamling`, `feature:spond`, `feature:social`, `feature:auth`.
 - Milestones = roadmap phases (`Phase 0 – Foundations` … `Phase 7 – Decommission`).
 
+### Project board Status
+
+The Status field in the [Tasta skolekorps website](https://github.com/orgs/tasta-skolekorps/projects/1) project must always match the real state of the issue. GitHub's built-in project automations cover part of this; whoever works on the issue (agent or person) does the rest.
+
+| Event | Status | How |
+|-------|--------|-----|
+| Issue added to the project | `Todo` | Automatic |
+| Work starts | `In Progress` | **Manual**, before the first edit |
+| PR linked to the issue (`Closes #N`) | `In Progress` | Automatic |
+| Work stops without finishing | `Todo` | **Manual** |
+| Issue closed | `Done` | Automatic; check it, and set it manually if it did not change |
+| Issue reopened | `In Progress` if work resumes at once, otherwise `Todo` | **Manual** (it stays `Done` otherwise) |
+
+```bash
+# Set Status: "Todo", "In Progress" or "Done". Prints nothing on success.
+gh project item-edit 1 --owner tasta-skolekorps --url https://github.com/tasta-skolekorps/site/issues/23 --field Status --value "In Progress"
+
+# Check Status
+gh issue view 23 --json projectItems --jq '.projectItems[0].status.name'
+```
+
+Setting Status needs the `project` token scope. Add it once with `gh auth refresh -s project`.
+
 ### Branches, commits, PRs
 
 - Branch: `squad/{issue-number}-{slug}`, e.g. `squad/23-member-login`, `squad/41-swap-accept-409`, `squad/7-swa-provisioning`. The issue type is shown by its Type field and `type:*` label, not the branch name.
