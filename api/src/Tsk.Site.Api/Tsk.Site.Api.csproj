@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\aspire\Tsk.Site.ServiceDefaults\Tsk.Site.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>
