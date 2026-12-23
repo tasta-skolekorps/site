@@ -292,3 +292,25 @@ jobs:
             echo "| Image tag | \`$IMAGE_TAG\` |"
             echo "| Commit | \`$GITHUB_SHA\` |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # A real browser loads the deployed pages. Third-party code again: no environment, secrets or OIDC.
+  smoke:
+    needs: [deploy, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          package-manager-cache: false
+      - name: Browser smoke test
+        working-directory: web
+        env:
+          SMOKE_BASE_URL: ${{ needs.deploy.outputs.web_url }}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:smoke

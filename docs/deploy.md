@@ -17,6 +17,7 @@ publish (production)
   fetch SWA token → az logout → upload to SWA
   smoke test                 API /health = 200, frontend serves this commit
   job summary                API URL, frontend URL, image tag, commit
+smoke                        front page and login page load in Chromium (no Azure access, no secrets)
 ```
 
 Frontend dependencies are third-party code, so the build runs in a job that cannot reach Azure. The SWA CLI must run in `publish`; it starts after `az logout` and without the variables that request OIDC tokens. This limits exposure but is no hard boundary within a job, so keep its lockfile reviewed. The CLI also downloads Microsoft's upload binary at run time; it checks the checksum, but the version is not locked.

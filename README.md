@@ -67,6 +67,8 @@ npm run build
 
 `npm run dev` starts the Vite dev server. NuGet package versions belong in `Directory.Packages.props`, never in a project file.
 
+`npm run test:e2e` runs the Playwright tests against a local API and Azurite (Docker must be running; see [docs/testing.md](docs/testing.md)). `npm run test:smoke` runs the read-only `@smoke` tests against the deployed site at `SMOKE_BASE_URL`.
+
 The Azurite contract tests are skipped unless `TSK_AZURITE_CONNECTION_STRING` is set, for example to `UseDevelopmentStorage=true` with Azurite on its default ports.
 
 `web/src/api/schema.d.ts` is generated from the API. After changing the API contract, run this and commit the result:
