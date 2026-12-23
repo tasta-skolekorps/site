@@ -28,7 +28,7 @@ Azurite data is kept in a Docker volume and survives restarts. To start empty, s
 
 ## Publish preview
 
-This writes the Azure Bicep to a folder without signing in to Azure and without creating anything. The parameter values can be any dummy text.
+This writes the Azure Bicep to a folder without signing in to Azure and without creating anything. The parameter values can be any dummy text. Aspire saves them under `~/.aspire/deployments`, so delete that saved file before you ever deploy from the same checkout.
 
 ```powershell
 $env:Parameters__registry_name = 'dummyregistry'
