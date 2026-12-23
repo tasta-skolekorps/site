@@ -26,6 +26,12 @@
 **What:** Whoever starts an issue (agent or person) sets its Status in the "Tasta skolekorps website" project to `In Progress` before the first edit. If work stops without finishing, set it back to `Todo`. After reopening, set `In Progress` if work resumes at once, otherwise `Todo`. Closing sets `Done` automatically; check it and fix it if not. Agents set Status with the `projects_write` tool from the `github-projects` MCP server when it is available and fall back to `gh project item-edit`; people use `gh`. See `docs/workflow.md` section 3 for commands. This overrides the `status:in-progress` label step in Squad's bundled `git-workflow` skill.
 **Why:** User request. GitHub's built-in automations do not cover work that starts before a linked PR exists, or reopened issues. MCP comes first for agents because it is a structured call that needs no shell; `gh` stays as the fallback because it works without signing in to the MCP server. A GitHub Action was considered and declined for now because it needs a token or GitHub App with access to the org project.
 
+### 2026-12-23: API scales to zero during development
+**By:** Leif Bjarte Johansson (via Louis)
+**Status:** Accepted
+**What:** `minReplicas = 0` for the API during development (`maxReplicas` stays 1); cold starts are accepted. Set it back to 1 before go-live (cutover, #32; first step of the cutover plan in ADR-0007). This temporarily overrides "Delay is not ok, keep APIs running", which still applies to production.
+**Why:** Save money. The AppHost has no development/production switch for deployments, so the value is changed directly.
+
 ## Governance
 
 - All meaningful changes require team consensus

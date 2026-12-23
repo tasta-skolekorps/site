@@ -6,6 +6,8 @@ Status: Accepted (hosting choice and always-on API confirmed by Leif 2026-12-16;
 
 Leif chose ACA Consumption for the API and SWA Free for the React frontend. Goal: as cheap as possible, production only. Leif (2026-12-16): **"Delay is not ok, keep APIs running"** – scale-to-zero cold starts are not acceptable.
 
+**Amendment (Leif, 2026-12-23):** "During development we should set the minReplicas to 0 to save money". Until go-live the API runs with `minReplicas 0` and cold starts are accepted. It goes back to 1 before go-live (cutover, [ADR-0007](0007-frontend-api-communication-and-cookies.md#cutover-plan-wwwapex--new-site)); the always-on text below applies from then.
+
 Verified facts (2026-12-16; rates checked again 2026-12-23):
 
 - **ACA Consumption**: first 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests per **subscription** per month are free; scale-to-zero has no usage charge (Azure pricing page). With a minimum replica count, the replica is billed at the **idle rate** while inactive and the **active rate** while starting, processing requests, or above the thresholds (vCPU > 0.01 cores or > 1,000 bytes/s received) (Azure pricing page). Free managed TLS certificates for custom domains (CNAME directly to the app FQDN, app reachable for validation) (Learn).
@@ -21,7 +23,7 @@ Verified facts (2026-12-16; rates checked again 2026-12-23):
 
 ## Decision
 
-- API: one Container App, 0.25 vCPU / 0.5 GiB, **`minReplicas 1`, `maxReplicas 1`** (always on – no cold starts). Subscription, region, resource group and registry are deployment parameters, never hardcoded in the AppHost.
+- API: one Container App, 0.25 vCPU / 0.5 GiB, **`maxReplicas 1`**; **`minReplicas 0` during development**, **1 from go-live** (always on – no cold starts). Subscription, region, resource group and registry are deployment parameters, never hardcoded in the AppHost.
 - **Placement (Leif, 2026-12-23):** a Visual Studio subscription with a monthly credit, the site's own resource group, and the siblings' shared registry `leifssharedacr` in `rg-common`.
 - **Region (Leif, 2026-12-23):** "Try to keep all resources in the same region unless it has a significant cost impact." All regional resources go in the same region as the shared registry: Norway East (confirmed in #34).
   - Registry in another region with the lowest Container Apps rates (Sweden Central, Poland Central, Germany West Central, France Central, North Europe, Switzerland North): the site follows it there.
@@ -36,15 +38,16 @@ Verified facts (2026-12-16; rates checked again 2026-12-23):
 
 - **SWA Standard (~USD 9/month ⚠️ verify) with linked ACA backend** – same-origin `/api` proxy, simplest cookies; but costs money and SWA PR environments don't support linked backends. Kept as fallback.
 - **Serve the SPA from the API container** – $0 extra and same-origin, but loses CDN and couples deploys. Kept as fallback if the cookie approach fails.
-- **Scale to zero (`minReplicas 0`)** – ~USD 0, but a few seconds' cold start after idle. Rejected by Leif ("Delay is not ok").
+- **Scale to zero (`minReplicas 0`)** – ~USD 0, but a few seconds' cold start after idle. Used during development only; rejected by Leif for go-live ("Delay is not ok").
 - **App Service Free (F1)** – 60 CPU-min/day quota, no custom-domain TLS on Free. Rejected.
 
 ## Consequences
 
-- No cold starts: the API answers immediately at any time; costs ≈ USD 4–6/month instead of ~0.
+- During development: no usage charge while scaled to zero; the first request after idle waits for a cold start, and in-process state (rate limiting, tile cache) is lost on scale-down.
+- From go-live, no cold starts: the API answers immediately at any time; costs ≈ USD 4–6/month instead of ~0.
 - One always-running replica means in-process state (rate limiting, tile cache) stays warm; still `maxReplicas 1`, so restarts/redeploys are the only interruptions (Data Protection keys in Blob keep cookies valid).
 - The ACA free grant is shared with everything else in the subscription, including the sibling apps if they run there, until they are decommissioned (ADR-0014).
-- **The subscription's terms cover development and testing, not production** ([terms](https://azure.microsoft.com/en-us/pricing/member-offers/credit-for-visual-studio-subscribers/)). Leif chose it knowing this. There is no uptime guarantee, and Microsoft may suspend the always-on API.
+- **The subscription's terms cover development and testing, not production** ([terms](https://azure.microsoft.com/en-us/pricing/member-offers/credit-for-visual-studio-subscribers/)). Leif chose it knowing this. There is no uptime guarantee, and Microsoft may suspend the API.
 - **The monthly credit is a hard stop** ([spending limit](https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/spending-limit)): when it is used up, by this site or anything else in the subscription, the site and API are down until the next billing period and storage is read-only. A budget alert gives warning (issue 5).
 - The site must therefore be easy to move: everything is created from code with parameters, and issue 5 documents data export and a move to another subscription.
 - SWA's 100 GB cap is ample because media is served from Blob storage, not SWA.

@@ -16,7 +16,7 @@ Status: proposed (2026-12-16). Decisions are recorded as ADRs in [adr/](adr/READ
 | WYSIWYG editor | **TipTap** (MIT core, ProseMirror-based) – ⚠️ to confirm in spike vs Lexical | Headless, React-friendly, outputs HTML; server sanitises with `HtmlSanitizer` |
 | Data store | **Azure Table Storage** (same storage account as blobs) | Cheapest viable store; Azurite emulator in Aspire; access patterns are key-based ([ADR-0004](adr/0004-data-store-azure-table-storage.md)) |
 | File storage | **Azure Blob Storage** (media, page HTML bodies, Data Protection keys) – **all containers private**; stored media is Member/Admin-only, served via API-checked short-lived SAS | User requirement; Leif: only external video is public ([ADR-0005](adr/0005-file-storage-azure-blob.md)) |
-| API hosting | **Azure Container Apps**, Consumption, **always on (`minReplicas 1`)** | No cold starts (Leif: "Delay is not ok"); ≈ USD 4–6/month after the free grant ([ADR-0006](adr/0006-hosting-aca-and-swa.md)) |
+| API hosting | **Azure Container Apps**, Consumption, **`minReplicas 0` during development**, 1 from go-live | Cold starts accepted during development; from go-live none (Leif: "Delay is not ok") at ≈ USD 4–6/month after the free grant ([ADR-0006](adr/0006-hosting-aca-and-swa.md)) |
 | Frontend hosting | **Azure Static Web Apps, Free plan** | Free, global CDN, free TLS, 2 custom domains ([ADR-0006](adr/0006-hosting-aca-and-swa.md)) |
 | SWA ↔ API | **Same-site custom domains** under `tastaskolekorps.no`: pre-launch `ny.` (SWA) + `api.` (ACA); after cutover `www.` + `api.` – plus credentialed CORS | Free plan can't link a Container App backend; old site keeps `www` until cutover ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) |
 | Social media / external video | Official embeds (Facebook Page Plugin, Instagram post embeds, TikTok profile embed – maybe, YouTube) behind **click-to-load** consent; no Meta/TikTok API | ([ADR-0015](adr/0015-social-media-and-external-embeds.md)) |
@@ -211,7 +211,7 @@ flowchart LR
     subgraph Azure["Azure (Visual Studio subscription)"]
       SWA["Static Web Apps (Free)<br/>ny.tastaskolekorps.no → www. after cutover<br/>React SPA"]
       subgraph ACAEnv["Container Apps environment (Consumption)"]
-        API["Container App: api<br/>api.tastaskolekorps.no<br/>.NET 11 minimal API<br/>min 1 / max 1 replica (always on)"]
+        API["Container App: api<br/>api.tastaskolekorps.no<br/>.NET 11 minimal API<br/>min 0 (1 from go-live) / max 1 replica"]
         JOB["Container Apps Job: spond-sync<br/>(scheduled, optional)"]
       end
       ST[("Storage account<br/>Tables + Blobs")]
@@ -242,7 +242,7 @@ flowchart LR
 Notes:
 
 - Aspire has **no first-party Static Web Apps resource** (checked `microsoft/aspire` source on 2026-12-16). Plan: provision the SWA resource from the AppHost with `AddAzureInfrastructure(...)` using `Azure.Provisioning.AppService.StaticSite` (type exists in the SDK), and upload the `web/dist` build in the deploy workflow with the SWA CLI ([ADR-0009](adr/0009-iac-aspire.md), [deploy.md](deploy.md)).
-- Container App: 0.25 vCPU / 0.5 GiB, `minReplicas = 1` (always on – no cold starts, Leif), `maxReplicas = 1` (single replica keeps in-memory rate limiting and tile cache simple).
+- Container App: 0.25 vCPU / 0.5 GiB, `minReplicas = 0` during development (scales to zero; cold starts accepted), **back to 1 before go-live** (always on, Leif), `maxReplicas = 1` (single replica keeps in-memory rate limiting and tile cache simple).
 - Aspire dashboard disabled in Azure (`WithDashboard(false)`) to keep cost down.
 - Custom domain on ACA uses the **free managed certificate** (needs a CNAME directly to the app FQDN; app must be reachable during issuance/renewal – verified on Learn). SWA Free gives free TLS on custom domains.
 - **Placement (decided by Leif 2026-12-23, plan question 14):** a Visual Studio subscription with a monthly credit, the site's own resource group, and the shared registry `leifssharedacr` in `rg-common`. All regional resources go in the same region as the shared registry, Norway East (confirmed in #34). They are deployment parameters, not hardcoded in the AppHost.
@@ -260,7 +260,7 @@ The dev team controls DNS; the old site keeps apex/`www` until cutover ([ADR-000
 | `www.tastaskolekorps.no` | old site | SWA (canonical) |
 | `tastaskolekorps.no` (apex) | old site | 301 → `www` (SWA apex domain with TXT + ALIAS/A ⚠️ DNS-provider dependent, or provider web-forwarding) |
 
-Cutover steps (issue C1): lower TTLs → add `www` (+ apex) custom domain in SWA and wait for TLS *Ready* → deploy API with origins `ny` + `www` → switch DNS → remove `noindex` → smoke test incl. Safari → after 1–2 weeks drop `ny` from origins/SWA. The old site needs no action beyond the DNS switch (Leif); only apex/`www` records change. Rollback = point DNS back at the old host while it still runs.
+Cutover steps (issue C1): set the API back to `minReplicas = 1` and deploy → lower TTLs → add `www` (+ apex) custom domain in SWA and wait for TLS *Ready* → deploy API with origins `ny` + `www` → switch DNS → remove `noindex` → smoke test incl. Safari → after 1–2 weeks drop `ny` from origins/SWA. The old site needs no action beyond the DNS switch (Leif); only apex/`www` records change. Rollback = point DNS back at the old host while it still runs.
 
 ## 8. Local development with Aspire
 
