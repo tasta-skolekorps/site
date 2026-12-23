@@ -115,19 +115,19 @@ Not created yet – to be created as GitHub issues once the plan is approved. ID
 | 11 | Admin WYSIWYG editor with sanitising | feature | 1 | 9, S3 |
 | 12 | Import historic content from **lydenavtasta.no** (one-time scrape/import into pages; details planned in the issue) | chore | 1 | 11 |
 | C1 | **Cutover:** `www` (+ apex) → SWA – lower TTLs, SWA custom-domain validation + TLS, `FRONTEND_ORIGINS` update, apex → `www` 301, remove `noindex`, smoke test, rollback plan; no other action on the old site ([ADR-0007](adr/0007-frontend-api-communication-and-cookies.md)) | chore | 1 (timing decided in the issue) | 6, 12 |
-| E2 | Media library | epic | 2 | E0 |
-| 13 | Media API: albums, SAS upload, thumbnails, Member/Admin visibility, `/content` auth check → short-lived SAS redirect, external-video items (only Public media), no public containers | feature | 2 | 7 |
-| 14 | Media gallery UI + insert image in editor | feature | 2 | 13, 11 |
-| E3 | Tilsynsvakt | epic | 3 | E0 |
-| 15 | Tilsynsvakt API: guards, shifts, swaps, sign-off, calendar rules (port + tests) | feature | 3 | 7 |
-| 16 | Tilsynsvakt UI: plan, roster, sign-up, swap, checklist, contacts (no offline/PWA) | feature | 3 | 15, 8 |
-| 17 | Tilsynsvakt admin UI: guards and duties | feature | 3 | 15 |
-| 18 | Migrate Tilsynsvakt data (tool in `tools/`, JSON backup, dry-run, verification report) | feature | 3 | 15 |
-| E4 | Flaskeinnsamling | epic | 4 | E0 |
-| 19 | Flaskeinnsamling API: seasons, assignments, reception, import/export, Rodeark PDF (port + tests) | feature | 4 | 7 |
-| 20 | Rode map, reception list, family info page | feature | 4 | 19, 8 |
-| 21 | Flaskeinnsamling admin UI incl. Mottaksliste print | feature | 4 | 19 |
-| 22 | Migrate Flaskeinnsamling season data (tool in `tools/`, JSON backup, dry-run, verification report) | feature | 4 | 19 |
+| E2 | Media library | epic | 4 | E0 |
+| 13 | Media API: albums, SAS upload, thumbnails, Member/Admin visibility, `/content` auth check → short-lived SAS redirect, external-video items (only Public media), no public containers | feature | 4 | 7 |
+| 14 | Media gallery UI + insert image in editor | feature | 4 | 13, 11 |
+| E3 | Tilsynsvakt | epic | 2 | E0 |
+| 15 | Tilsynsvakt API: guards, shifts, swaps, sign-off, calendar rules (port + tests) | feature | 2 | 7 |
+| 16 | Tilsynsvakt UI: plan, roster, sign-up, swap, checklist, contacts (no offline/PWA) | feature | 2 | 15, 8 |
+| 17 | Tilsynsvakt admin UI: guards and duties | feature | 2 | 15 |
+| 18 | Migrate Tilsynsvakt data (tool in `tools/`, JSON backup, dry-run, verification report) | feature | 2 | 15 |
+| E4 | Flaskeinnsamling | epic | 3 | E0 |
+| 19 | Flaskeinnsamling API: seasons, assignments, reception, import/export, Rodeark PDF (port + tests) | feature | 3 | 7 |
+| 20 | Rode map, reception list, family info page | feature | 3 | 19, 8 |
+| 21 | Flaskeinnsamling admin UI incl. Mottaksliste print | feature | 3 | 19 |
+| 22 | Migrate Flaskeinnsamling season data (tool in `tools/`, JSON backup, dry-run, verification report) | feature | 3 | 19 |
 | E5 | Spond integration | epic | 5 | E0 |
 | 23 | Spond client module (port from tilsynsvakt) + fake Spond for tests | feature | 5 | 2 |
 | 24 | Spond event index: scheduled read → minimal `SpondEvents` projection ([ADR-0010](adr/0010-spond-integration.md)); calendar UI | feature | 5 | 23 |
@@ -139,4 +139,4 @@ Not created yet – to be created as GitHub issues once the plan is approved. ID
 | E7 | Decommission | epic | 7 | E3, E4, E5 |
 | 28 | Redirect old URLs (`tilsynsvakt.tastaskolekorps.no`, Flaskeinnsamling GitHub Pages) to the new routes, then archive both repos and delete their Azure resources (after backup) | feature | 7 | 16, 18, 20, 22, 25 |
 | 29 | Privacy page + cookie/consent text (incl. Spond integration and click-to-load embeds) | docs | 1 | 10 |
-| 30 | Backups: soft delete + admin export | feature | 2 | 9, 13 |
+| 30 | Backups: soft delete + admin export | feature | 4 | 9, 13 |

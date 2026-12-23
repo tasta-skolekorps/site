@@ -1,6 +1,6 @@
 # ADR-0008: Auth – cookie authentication with shared Member and Admin passwords
 
-Status: Proposed (model and password provisioning confirmed by Leif; Tilsynsvakt change – open question 10) · Date: 2026-12-16
+Status: Accepted (Tilsynsvakt change accepted 2026-12-23) · Date: 2026-12-16
 
 ## Context
 
@@ -26,4 +26,4 @@ Three roles: Public (no auth), Member (cookie, common password), Admin (cookie, 
 
 - No individual accountability: anyone with the admin password is "Admin". Page revisions record only role + timestamp.
 - Leaked member password ⇒ rotate and redistribute (via Spond, as today).
-- Tilsynsvakt guards will use the Member password instead of the separate tilsynsvakt password (open question 10).
+- Tilsynsvakt guards will use the Member password instead of the separate tilsynsvakt password; Spond event descriptions contain it, as today (plan question 10).
