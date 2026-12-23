@@ -10,6 +10,32 @@ Contains the website for TSK 2027 with all components
 | [Docker](https://docs.docker.com/get-started/get-docker/) | Any current version | Runs local containers (Azurite) |
 | [Node.js](https://nodejs.org/) | 26 | Pinned in `web/.nvmrc` and `web/package.json` |
 
+## Run locally
+
+Start Docker, then run from the repository root:
+
+```text
+aspire run
+```
+
+This starts Azurite (Tables and Blobs), the API and the Vite dev server, and runs `npm install` first. Open the dashboard link printed in the terminal to see each resource's address, logs and traces. The web app forwards `/api` to the API.
+
+Stop with `Ctrl+C`. To run in the background instead, use `aspire start` and `aspire stop`.
+
+Azurite data is kept in a Docker volume and survives restarts. To start empty, stop the app, find the volume with `docker volume ls` (its name ends in `-storage-data`) and remove it with `docker volume rm <name>`.
+
+`aspire run --watch` does not reload the API yet. After a C# change, restart the `api` resource in the dashboard.
+
+## Publish preview
+
+This writes the Azure Bicep to a folder without signing in to Azure and without creating anything. The parameter values can be any dummy text.
+
+```powershell
+$env:Parameters__registry_name = 'dummyregistry'
+$env:Parameters__registry_resource_group = 'rg-dummy'
+aspire publish --apphost aspire/Tsk.Site.AppHost -o <folder> --non-interactive
+```
+
 ## Build and test
 
 Backend, from the repository root:
