@@ -85,6 +85,47 @@ Templates must set both too: `type:` and `labels:` as top-level keys in issue fo
 - Area/feature labels (created with the backlog): `area:api`, `area:web`, `area:infra`, `area:ci`, `feature:pages`, `feature:media`, `feature:tilsynsvakt`, `feature:flaskeinnsamling`, `feature:spond`, `feature:social`, `feature:auth`.
 - Milestones = roadmap phases (`Phase 0 – Foundations` … `Phase 7 – Decommission`).
 
+### Project board Status
+
+The Status field in the [Tasta skolekorps website](https://github.com/orgs/tasta-skolekorps/projects/1) project must always match the real state of the issue. GitHub's built-in project automations cover part of this; whoever works on the issue (agent or person) does the rest.
+
+| Event | Status | How |
+|-------|--------|-----|
+| Issue added to the project | `Todo` | Automatic |
+| Work starts | `In Progress` | **Manual**, before the first edit |
+| PR linked to the issue (`Closes #N`) | `In Progress` | Automatic |
+| Work stops without finishing | `Todo` | **Manual** |
+| Issue closed | `Done` | Automatic; check it, and set it manually if it did not change |
+| Issue reopened | `In Progress` if work resumes at once, otherwise `Todo` | **Manual** (it stays `Done` otherwise) |
+
+**Agents** use the `projects_write` tool from the `github-projects` MCP server (configured in `.mcp.json`) when it is available. The client may add a server prefix to the tool name. If the tool is missing or the call fails, use the `gh` command below.
+
+```json
+{
+  "method": "update_project_item",
+  "owner": "tasta-skolekorps",
+  "project_number": 1,
+  "item_owner": "tasta-skolekorps",
+  "item_repo": "site",
+  "issue_number": 23,
+  "updated_field": { "name": "Status", "value": "In Progress" }
+}
+```
+
+One-time setup: after pulling the config, restart the session and sign in to `github-projects` from your client, with an account that has the `project` scope. In the Copilot app: **Settings > the project > Repository customizations > MCP servers > Sign in**.
+
+**People** use `gh`:
+
+```bash
+# Set Status: "Todo", "In Progress" or "Done". Prints nothing on success.
+gh project item-edit 1 --owner tasta-skolekorps --url https://github.com/tasta-skolekorps/site/issues/23 --field Status --value "In Progress"
+
+# Check Status
+gh issue view 23 --json projectItems --jq '.projectItems[0].status.name'
+```
+
+Setting Status with `gh` needs the `project` token scope. Add it once with `gh auth refresh -s project`.
+
 ### Branches, commits, PRs
 
 - Branch: `squad/{issue-number}-{slug}`, e.g. `squad/23-member-login`, `squad/41-swap-accept-409`, `squad/7-swa-provisioning`. The issue type is shown by its Type field and `type:*` label, not the branch name.

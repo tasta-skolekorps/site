@@ -26,6 +26,13 @@
           ]
         }
       }
+    },
+    "github-projects": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/x/projects",
+      "tools": [
+        "*"
+      ]
     }
   }
 }

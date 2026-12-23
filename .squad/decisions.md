@@ -20,6 +20,12 @@
 **What:** Every issue gets both GitHub's Type field and exactly one `type:*` label. They map one to one: `type:feature` to `Feature`, `type:bug` to `Bug`, `type:spike` to `Spike`, `type:epic` to `Epic`, `type:chore` to `Chore` and `type:docs` to `Docs`. The built-in `Task` type is not used. See `docs/workflow.md` section 3 for commands.
 **Why:** User request. Leif asked for the Type field to be used in addition to labels and added the missing org issue types; Copilot proposed the four names and the one-to-one mapping.
 
+### 2026-12-23: Keep the project board Status in step with issue work
+**By:** Leif Bjarte Johansson (via Copilot)
+**Status:** Accepted
+**What:** Whoever starts an issue (agent or person) sets its Status in the "Tasta skolekorps website" project to `In Progress` before the first edit. If work stops without finishing, set it back to `Todo`. After reopening, set `In Progress` if work resumes at once, otherwise `Todo`. Closing sets `Done` automatically; check it and fix it if not. Agents set Status with the `projects_write` tool from the `github-projects` MCP server when it is available and fall back to `gh project item-edit`; people use `gh`. See `docs/workflow.md` section 3 for commands. This overrides the `status:in-progress` label step in Squad's bundled `git-workflow` skill.
+**Why:** User request. GitHub's built-in automations do not cover work that starts before a linked PR exists, or reopened issues. MCP comes first for agents because it is a structured call that needs no shell; `gh` stays as the fallback because it works without signing in to the MCP server. A GitHub Action was considered and declined for now because it needs a token or GitHub App with access to the org project.
+
 ## Governance
 
 - All meaningful changes require team consensus
