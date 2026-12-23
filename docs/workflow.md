@@ -98,6 +98,24 @@ The Status field in the [Tasta skolekorps website](https://github.com/orgs/tasta
 | Issue closed | `Done` | Automatic; check it, and set it manually if it did not change |
 | Issue reopened | `In Progress` if work resumes at once, otherwise `Todo` | **Manual** (it stays `Done` otherwise) |
 
+**Agents** use the `projects_write` tool from the `github-projects` MCP server (configured in `.mcp.json`) when it is available. The client may add a server prefix to the tool name. If the tool is missing or the call fails, use the `gh` command below.
+
+```json
+{
+  "method": "update_project_item",
+  "owner": "tasta-skolekorps",
+  "project_number": 1,
+  "item_owner": "tasta-skolekorps",
+  "item_repo": "site",
+  "issue_number": 23,
+  "updated_field": { "name": "Status", "value": "In Progress" }
+}
+```
+
+One-time setup: after pulling the config, restart the session and sign in to `github-projects` from your client, with an account that has the `project` scope. In the Copilot app: **Settings > the project > Repository customizations > MCP servers > Sign in**.
+
+**People** use `gh`:
+
 ```bash
 # Set Status: "Todo", "In Progress" or "Done". Prints nothing on success.
 gh project item-edit 1 --owner tasta-skolekorps --url https://github.com/tasta-skolekorps/site/issues/23 --field Status --value "In Progress"
@@ -106,7 +124,7 @@ gh project item-edit 1 --owner tasta-skolekorps --url https://github.com/tasta-s
 gh issue view 23 --json projectItems --jq '.projectItems[0].status.name'
 ```
 
-Setting Status needs the `project` token scope. Add it once with `gh auth refresh -s project`.
+Setting Status with `gh` needs the `project` token scope. Add it once with `gh auth refresh -s project`.
 
 ### Branches, commits, PRs
 
