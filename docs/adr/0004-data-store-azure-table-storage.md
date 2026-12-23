@@ -33,7 +33,7 @@ Use **Azure Table Storage** in the same Standard LRS storage account as Blob sto
 
 ## Consequences
 
-- Reconsidered 2026-12-16 after the API became always-on (`minReplicas 1`, ADR-0006): this strengthens the choice – Table Storage has no cold start or pause of its own, whereas Azure SQL serverless would add the resume delay Leif ruled out. No change.
+- Reconsidered 2026-12-16 after the API became always-on (`minReplicas 1`, ADR-0006): this strengthens the choice – Table Storage has no cold start or pause of its own, whereas Azure SQL serverless would add the resume delay Leif ruled out. No change. (The API scales to zero during development only, ADR-0006.)
 - Each store must be designed around its queries (partition per season/month). Contract tests run against Azurite to catch emulator/real differences early.
 - If reporting/ad-hoc queries become important, move that feature to Azure SQL free tier – stores are behind interfaces, so the change is local to one feature.
 - Backups: enable soft delete on blobs; Table Storage has no point-in-time restore → admin JSON export + periodic export job.

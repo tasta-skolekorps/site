@@ -9,7 +9,7 @@ Format: short [MADR](https://adr.github.io/madr/)-style – Context, Decision, A
 | [0003](0003-frontend-react-typescript-vite.md) | Frontend: React + TypeScript + Vite with feature folders and service DI | Proposed |
 | [0004](0004-data-store-azure-table-storage.md) | Data store: Azure Table Storage | Proposed |
 | [0005](0005-file-storage-azure-blob.md) | File storage: Azure Blob Storage; all stored media private, served via API-checked SAS | Accepted |
-| [0006](0006-hosting-aca-and-swa.md) | Hosting: Azure Container Apps (Consumption, always-on API) + Static Web Apps (Free) | Accepted |
+| [0006](0006-hosting-aca-and-swa.md) | Hosting: Azure Container Apps (Consumption, always-on API from go-live) + Static Web Apps (Free) | Accepted |
 | [0007](0007-frontend-api-communication-and-cookies.md) | SWA ↔ API: same-site custom domains + credentialed CORS; pre-launch `ny.`, cutover to `www.` | Accepted |
 | [0008](0008-cookie-auth-shared-passwords.md) | Auth: cookie auth with shared Member and Admin passwords | Accepted |
 | [0009](0009-iac-aspire.md) | IaC and local orchestration with Aspire; deploy with `aspire deploy` | Proposed |

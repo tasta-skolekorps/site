@@ -98,7 +98,8 @@ else
             StorageBuiltInRole.StorageBlobDelegator)
         .PublishAsAzureContainerApp((_, app) =>
         {
-            app.Template.Scale.MinReplicas = 1;
+            // Development only: scale to zero saves money. Set back to 1 before go-live (ADR-0007, cutover plan).
+            app.Template.Scale.MinReplicas = 0;
             app.Template.Scale.MaxReplicas = 1;
 
             var container = app.Template.Containers.Single().Value!;

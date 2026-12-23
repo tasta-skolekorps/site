@@ -29,7 +29,7 @@ This repository and its logs are public. Never write a subscription, tenant or c
 | Resource | Where | Created by |
 |---|---|---|
 | Resource group `rg-tsk-site-prod` | `norwayeast` | Setup, once |
-| Container Apps environment, API `api` (1 replica), Log Analytics, Storage, identities `env-mi` and `api-identity` | `rg-tsk-site-prod`, `norwayeast` | `aspire deploy` |
+| Container Apps environment, API `api` (0–1 replicas during development, 1 from go-live), Log Analytics, Storage, identities `env-mi` and `api-identity` | `rg-tsk-site-prod`, `norwayeast` | `aspire deploy` |
 | Static Web App (Free) | `rg-tsk-site-prod`, `westeurope` (not offered in `norwayeast`) | `aspire deploy` |
 | Deploy identity `id-github-tsk-site` | `rg-common`, `norwayeast` | Setup, once |
 | Registry `leifssharedacr`, repository `tsk-site-api` | `rg-common`, shared with other apps | Exists already |
