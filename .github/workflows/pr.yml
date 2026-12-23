@@ -1,0 +1,95 @@
+name: PR checks
+
+# No path filters: a skipped required check blocks merging.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
+# No secrets and no Azure login. The repository is public, and so are these logs.
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+        ports:
+          - 10000:10000
+          - 10001:10001
+          - 10002:10002
+        options: >-
+          --health-cmd "nc -z 127.0.0.1 10000 && nc -z 127.0.0.1 10002"
+          --health-interval 2s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore Tsk.Site.slnx
+      - name: Check formatting
+        run: dotnet format Tsk.Site.slnx --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build Tsk.Site.slnx --no-restore -warnaserror
+      - name: Test
+        run: dotnet test Tsk.Site.slnx --no-build --logger trx --results-directory TestResults
+        env:
+          # The well-known Azurite development account, not a secret.
+          TSK_AZURITE_CONNECTION_STRING: UseDevelopmentStorage=true
+      - name: Summarise tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $rows = foreach ($file in Get-ChildItem TestResults -Filter *.trx -ErrorAction Ignore) {
+            [xml]$trx = Get-Content $file -Raw
+            $count = $trx.TestRun.ResultSummary.Counters
+            if ([int]$count.total -eq 0) { continue }
+            $assembly = Split-Path @($trx.TestRun.TestDefinitions.UnitTest)[0].storage -Leaf
+            "| $assembly | $($count.passed) | $($count.failed) | $([int]$count.total - [int]$count.executed) |"
+          }
+          @('| Test assembly | Passed | Failed | Skipped |', '|---|---|---|---|') + @($rows) >> $env:GITHUB_STEP_SUMMARY
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Generate the OpenAPI document
+        run: dotnet build ../api/src/Tsk.Site.Api
+      - name: Check for OpenAPI drift
+        run: |
+          npm run generate:api
+          git diff --exit-code src/api

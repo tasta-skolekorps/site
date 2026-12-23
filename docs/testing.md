@@ -30,7 +30,7 @@ Decision: [ADR-0011](adr/0011-testing-strategy.md). Principle: test the **contra
   - Azurite contract test: every container's access level is private (`PublicAccessType.None`).
 - **Origins/CSRF:** requests with `Origin` `https://ny.tastaskolekorps.no` or `https://www.tastaskolekorps.no` (per configured `Frontend:Origins`) pass preflight; any other origin (incl. the apex/old site) gets no CORS headers and unsafe methods without `X-Requested-With` → `403`.
 - Program must be visible to tests (`public partial class Program;`).
-- Contract tests: an abstract `XxxStoreContract` test class with two subclasses – in-memory and Azurite (a service container in CI; locally the one the Aspire AppHost starts). Skipped locally unless Azurite is available (env `TSK_AZURITE=1`), **always run in CI**.
+- Contract tests: an abstract `XxxStoreContract` test class with two subclasses – in-memory and Azurite (a service container in CI; locally the one the Aspire AppHost starts). The Azurite tests read the connection string from `TSK_AZURITE_CONNECTION_STRING` (`UseDevelopmentStorage=true` for the default ports). Without it they are skipped locally, and **fail in CI** (`CI=true`), so CI never skips them.
 
 Run locally:
 

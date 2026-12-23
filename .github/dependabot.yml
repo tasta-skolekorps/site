@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Aspire moves as one. A workflow that pins the Aspire CLI version must be bumped in the same PR.
+      aspire:
+        patterns: ["Aspire.*"]
+      nuget:
+        patterns: ["*"]
+        exclude-patterns: ["Aspire.*"]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
