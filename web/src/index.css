@@ -1,15 +1,212 @@
+/* Gold text is used on navy only (7.7:1). On light backgrounds it is about 2:1. */
 :root {
-  color-scheme: light dark;
+  --navy: #0c2043;
+  --gold: #d7ae47;
+  --cream: #faf5e1;
+  --white: #fff;
+  --error: #9b1c1c;
+
+  color-scheme: light;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+  color: var(--navy);
+  background: var(--white);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  padding: 1rem;
+  overflow-wrap: break-word;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+a {
+  color: var(--navy);
+}
+
+:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.header,
+.footer {
+  background: var(--navy);
+  color: var(--white);
+}
+
+.header {
+  border-bottom: 4px solid var(--gold);
+}
+
+.header :focus-visible {
+  outline-color: var(--gold);
+}
+
+.footer {
+  font-size: 0.875rem;
+}
+
+.container {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 0.75rem 1rem;
 }
 
 main {
-  max-width: 40rem;
-  margin-inline: auto;
+  flex: 1;
+}
+
+main:focus {
+  outline: none;
+}
+
+.header-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 1.125rem;
+  text-decoration: none;
+}
+
+/* .brand is a link, so beat the plain `a` colour. */
+.header .brand {
+  color: var(--gold);
+}
+
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu a,
+.menu button {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--white);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu a:hover,
+.menu button:hover {
+  text-decoration: underline;
+}
+
+.menu a[aria-current='page'] {
+  border-bottom-color: var(--gold);
+  color: var(--gold);
+}
+
+.skip-link {
+  position: absolute;
+  left: -100vw;
+  padding: 0.5rem 1rem;
+  background: var(--cream);
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+}
+
+.notice {
+  background: var(--cream);
+  border-bottom: 2px solid var(--error);
+}
+
+.notice p {
+  margin-block: 0 0.5rem;
+}
+
+.hero {
+  padding: 2rem 1rem;
+  border: 3px solid var(--gold);
+  border-radius: 0.5rem;
+  background: var(--navy);
+  color: var(--white);
+  text-align: center;
+}
+
+.hero img {
+  width: min(100%, 15rem);
+  height: auto;
+}
+
+.hero h1 {
+  margin-block-end: 0;
+  color: var(--gold);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 20rem;
+}
+
+.form input {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 2px solid var(--navy);
+  border-radius: 0.25rem;
+  font: inherit;
+}
+
+.form input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.error {
+  margin: 0;
+  color: var(--error);
+  font-weight: 600;
+}
+
+.button {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 2px solid var(--navy);
+  border-radius: 0.25rem;
+  background: var(--navy);
+  color: var(--white);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
